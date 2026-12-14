@@ -5,17 +5,20 @@
 //
 // Follows ossm/crates/web-telemetry (protocol 2): handshake + ChaCha20-Poly1305,
 // hello/motion/state/status, control with a 6 digit code that is new at every
-// start, one controller, 2 s heartbeat that stops the machine, max 3 clients.
+// start, one controller, 2 s heartbeat that stops the machine, max 3 clients,
+// and firmware updates over WiFi (an image is checked like the firmware does,
+// then the machine "restarts into it" and reports its version).
 //
 //   node sim/virtual-ossm/server.js
 //   env: PORT=8090 HOST=127.0.0.1 OSSM_KEY=<43 chars> OSSM_CODE=<6 digits, else random per start>
-//        OSSM_ENGINE=auto|js
+//        OSSM_ENGINE=auto|js OSSM_FIRMWARE_VERSION=2.1.0 OSSM_VARIANT=virtual
 
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { randomBytes, randomInt } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { Worker } from 'node:worker_threads';
 import { decodeKey } from '../../src/ossm/secure.js';
+import { imageInfo, compareVersions, MIN_OTA_VERSION } from '../../src/ossm/firmware.js';
 import { acceptUpgrade } from '../lib/ws-server.js';
 import { serverHello, verify } from '../lib/secure-server.js';
 import { serveI18n } from '../lib/i18n-files.js';
@@ -39,6 +42,20 @@ const MAX_CODE_FAILURES = 3;
 const STATE_CHECK_MS = 100;
 const STATE_RESEND_MS = 1000;
 const BOOT_MS = 2500;
+// Like the firmware's two app slots of 0x1F0000 bytes
+const FIRMWARE_CAPACITY = 0x1f0000;
+const UPDATE_TOKEN_MS = 60000;
+
+const firmware = {
+  version: process.env.OSSM_FIRMWARE_VERSION ?? '2.1.0',
+  variant: process.env.OSSM_VARIANT ?? 'virtual',
+  // Reported for one run, after an update that did not start (like ota.rs)
+  rolledBack: false,
+  rollBackAtBoot: false,
+  // Admin: the next update "crashes" and the machine goes back
+  failNext: false,
+  pending: null, // { token, size, sha256, expires }
+};
 
 // ---- Machine (worker) ----------------------------------------------------
 
@@ -54,6 +71,8 @@ const machine = {
 };
 
 function bootMachine() {
+  firmware.rolledBack = firmware.rollBackAtBoot;
+  firmware.rollBackAtBoot = false;
   machine.booted = false;
   machine.latest = null;
   machine.code = FIXED_CODE ?? firstCode ?? String(randomInt(0, 1_000_000)).padStart(6, '0');
@@ -203,6 +222,7 @@ function helloMessage() {
     maxPosition: Number(process.env.OSSM_ADVERTISED_MAX_POSITION ?? LIMITS.maxPosition),
     maxVelocity: LIMITS.maxVelocity, maxAcceleration: LIMITS.maxAcceleration,
     control: true, ...(machine.manual ? { manual: true } : {}), patterns: machine.patterns,
+    firmware: { version: firmware.version, variant: firmware.variant, update: true, capacity: FIRMWARE_CAPACITY, rolledBack: firmware.rolledBack },
   };
 }
 
@@ -256,6 +276,18 @@ async function handleMessage(session, text) {
         if (num(m[key]) !== undefined) command(key, m[key]);
       }
       return;
+    case 'update': {
+      const size = num(m.size);
+      if (!Number.isInteger(size) || size < 1 || !/^[0-9a-f]{64}$/i.test(String(m.sha256))) {
+        return send(session, { type: 'error', message: 'unknown message' });
+      }
+      if (size > FIRMWARE_CAPACITY) return send(session, { type: 'update', ok: false, reason: 'too_large' });
+      if (machine.latest?.motor !== 'disabled') return send(session, { type: 'update', ok: false, reason: 'motor_on' });
+      const token = randomBytes(16).toString('hex');
+      firmware.pending = { token, size, sha256: m.sha256.toLowerCase(), expires: Date.now() + UPDATE_TOKEN_MS };
+      log('info', 'firmware update of {size} bytes announced by client {id}', { size, id: session.id });
+      return send(session, { type: 'update', ok: true, token });
+    }
     default:
       return send(session, { type: 'error', message: 'unknown message' });
   }
@@ -375,6 +407,10 @@ const ADMIN_ACTIONS = {
   },
   latency: (b) => { network.latencyMs = Math.max(0, Math.min(2000, Number(b?.ms ?? 0))); log('info', 'latency {ms} ms', { ms: network.latencyMs }); },
   fault: (b) => { command('fault', Number(b?.code ?? 1)); log('error', 'motor fault injected'); },
+  'update-fails': (b) => {
+    firmware.failNext = b?.on !== false;
+    log('warn', firmware.failNext ? 'the next firmware update will not start (the machine goes back)' : 'firmware updates work again');
+  },
   restart: () => { restartMachine(); },
 };
 
@@ -388,6 +424,7 @@ const server = createServer(async (req, res) => {
       return res.end(html);
     }
     if (await serveI18n(url.pathname, res)) return;
+    if (url.pathname === '/update' && req.method === 'POST') return receiveUpdate(req, res, url);
     if (url.pathname === '/admin/events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', ...cors });
       res.write(`event: snapshot\ndata: ${JSON.stringify(adminSnapshot())}\n\n`);
@@ -418,6 +455,46 @@ server.listen(PORT, HOST, () => {
   console.log(`[virtual-ossm] access key ${KEY_TEXT}`);
 });
 bootMachine();
+
+/** POST /update?token=...: like web-telemetry's receive_update and ota.rs. */
+async function receiveUpdate(req, res, url) {
+  const answer = (status, body) => {
+    res.writeHead(status, { 'content-type': 'application/json', connection: 'close' });
+    res.end(JSON.stringify(body));
+  };
+  const pending = firmware.pending;
+  if (!pending || pending.token !== url.searchParams.get('token') || Date.now() > pending.expires) {
+    firmware.pending = null;
+    return answer(403, { ok: false, reason: 'token' });
+  }
+  firmware.pending = null;
+  if (Number(req.headers['content-length']) !== pending.size) return answer(400, { ok: false, reason: 'size' });
+  if (machine.latest?.motor !== 'disabled') return answer(409, { ok: false, reason: 'motor_on' });
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > pending.size) return answer(400, { ok: false, reason: 'size' });
+    chunks.push(chunk);
+  }
+  const image = Buffer.concat(chunks);
+  const info = imageInfo(image);
+  if (!info) return answer(422, { ok: false, reason: 'not_firmware' });
+  if (info.chip !== 9) return answer(422, { ok: false, reason: 'wrong_chip' });
+  if (info.variant !== firmware.variant) return answer(422, { ok: false, reason: 'wrong_board' });
+  if (compareVersions(info.version, MIN_OTA_VERSION) < 0) return answer(422, { ok: false, reason: 'too_old' });
+  if (createHash('sha256').update(image).digest('hex') !== pending.sha256) return answer(400, { ok: false, reason: 'checksum' });
+  answer(200, { ok: true });
+  if (firmware.failNext) {
+    firmware.failNext = false;
+    firmware.rollBackAtBoot = true;
+    log('error', 'firmware {version} did not start: going back to {previous}', { version: info.version, previous: firmware.version });
+  } else {
+    log('info', 'firmware updated to {version}, restarting', { version: info.version });
+    firmware.version = info.version;
+  }
+  setTimeout(restartMachine, 300);
+}
 
 function round(v, digits) {
   const f = 10 ** digits;

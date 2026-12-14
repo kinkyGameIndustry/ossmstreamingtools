@@ -694,3 +694,76 @@ test('the depth preview reaches 70%, tracks edits and stops when the settings ta
     await preview('off');
   }
 });
+
+/** A minimal ESP32-S3 app image: header, app descriptor with version and board. */
+function fakeImage(version, variant, size = 64 * 1024) {
+  const image = Buffer.alloc(size, 0xab);
+  image[0] = 0xe9;
+  image.writeUInt16LE(9, 12);
+  image.writeUInt32LE(0xabcd5432, 32);
+  image.fill(0, 48, 112);
+  image.write(version, 48, 'latin1');
+  image.write(variant, 80, 'latin1');
+  return image;
+}
+
+async function firmwareApi(path, image) {
+  const r = await fetch(`${APP}/api/firmware${path}`, {
+    method: path ? 'POST' : 'GET',
+    headers: { 'x-token': SIM.appToken, 'content-type': 'application/octet-stream' },
+    body: image,
+  });
+  return { httpStatus: r.status, ...(await r.json()) };
+}
+
+async function firmwareSettles(timeoutMs = 30000) {
+  const end = Date.now() + timeoutMs;
+  for (;;) {
+    const status = await firmwareApi('');
+    if (['done', 'failed'].includes(status.job.phase)) return status;
+    if (Date.now() > end) assert.fail(`firmware update did not finish: ${JSON.stringify(status.job)}`);
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
+
+test('a firmware update over WiFi stops the machine and installs; one that does not start goes back', async () => {
+  await waitFor('in control', () => s().machine.inControl, 15000);
+  const before = await firmwareApi('');
+  assert.deepEqual(
+    { version: before.current.version, variant: before.current.variant, updatable: before.current.updatable },
+    { version: '2.1.0', variant: 'virtual', updatable: true },
+  );
+
+  const wrongBoard = await firmwareApi('/upload', fakeImage('2.2.0', 'waveshare'));
+  assert.equal(wrongBoard.httpStatus, 409);
+  assert.match(wrongBoard.error, /waveshare/);
+  const tooOld = await firmwareApi('/upload', fakeImage('2.0.0', 'virtual'));
+  assert.match(tooOld.error, /2\.0\.0/);
+
+  const started = await firmwareApi('/upload', fakeImage('2.2.0', 'virtual'));
+  assert.equal(started.httpStatus, 202);
+  await waitFor('held for the update', () => s().hold?.reason === 'firmware-update' || s().firmwareUpdate, 5000);
+  const done = await firmwareSettles();
+  assert.equal(done.job.phase, 'done', done.job.error);
+  assert.equal(done.current.version, '2.2.0');
+  assert.equal(done.current.rolledBack, false);
+  assert.equal(s().firmwareUpdate, false);
+  assert.ok(s().hold, 'tips wait for START after an update');
+
+  // The restart made a new control code, like the real firmware
+  await waitFor('machine back', () => m().booted, 15000);
+  await app('code', { code: m().code });
+  await waitFor('in control again', () => s().machine.inControl, 15000);
+
+  await machine('update-fails');
+  await firmwareApi('/upload', fakeImage('2.3.0', 'virtual'));
+  const failed = await firmwareSettles();
+  assert.equal(failed.job.phase, 'failed');
+  assert.match(failed.job.error, /went back to 2\.2\.0/);
+  assert.equal(failed.current.version, '2.2.0');
+  assert.equal(failed.current.rolledBack, true);
+
+  await waitFor('machine back', () => m().booted, 15000);
+  await app('code', { code: m().code });
+  await waitFor('in control again', () => s().machine.inControl, 15000);
+});

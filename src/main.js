@@ -10,6 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { OssmLink } from './ossm/link.js';
+import { FirmwareUpdater } from './ossm/firmware.js';
 import { TipEngine } from './engine/engine.js';
 import { describePatterns } from './engine/pattern-previews.js';
 import { ChaturbateSource } from './sources/chaturbate.js';
@@ -60,8 +61,11 @@ async function main() {
     log('warn', t('recording motion samples to {file}', { file: process.env.OSSM_MOTION_LOG }));
   }
 
+  const firmware = new FirmwareUpdater({ link, engine });
+
   link.on('log', log);
   engine.on('log', log);
+  firmware.on('log', log);
   link.on('state', (state) => engine.onMachineState(state));
   link.on('status', (status) => engine.onMachineStatus(status));
   link.on('control', (inControl) => engine.onControl(inControl));
@@ -112,6 +116,7 @@ async function main() {
     publicDir: join(ROOT, 'public'),
     engine,
     link,
+    firmware,
     onTip: (body) => {
       // Test tips from the panel, and later the browser extension for other sites
       const tokens = Number(body?.tokens);
