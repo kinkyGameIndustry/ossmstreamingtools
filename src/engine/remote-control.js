@@ -14,6 +14,8 @@
 
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { describePatterns } from './pattern-previews.js';
+import { t } from '../i18n.js';
+import '../../public/i18n/nl-viewer.js';
 
 export const DEFAULT_REMOTE = {
   /** 'manual': the performer approves each control tip; 'auto': links are made right away */
@@ -82,7 +84,7 @@ export class RemoteControl {
       inputTimes: [],
     };
     this.grants.set(grant.id, grant);
-    this.engine.emit('log', 'info', `${grant.user} kocht ${grant.seconds}s controle`);
+    this.engine.emit('log', 'info', t('{user} bought {seconds}s of control', { user: grant.user, seconds: grant.seconds }));
     if (this.settings.approval === 'auto') this.approve(grant.id);
     this.engine.emit('change');
     return grant;
@@ -90,18 +92,18 @@ export class RemoteControl {
 
   approve(id) {
     const grant = this.grants.get(id);
-    if (!grant || grant.status !== 'pending') return 'Niet (meer) goed te keuren';
+    if (!grant || grant.status !== 'pending') return t('Cannot be approved (anymore)');
     grant.status = 'ready';
     grant.approvedAt = this.engine.now();
     this.engine.enqueueControl(grant);
-    this.engine.emit('log', 'info', `controle voor ${grant.user} goedgekeurd`);
+    this.engine.emit('log', 'info', t('control for {user} approved', { user: grant.user }));
     this.engine.emit('change');
     return null;
   }
 
   refuse(id) {
     const grant = this.grants.get(id);
-    if (!grant || grant.status !== 'pending') return 'Niet (meer) te weigeren';
+    if (!grant || grant.status !== 'pending') return t('Cannot be refused (anymore)');
     this.finish(grant, 'refused');
     return null;
   }
@@ -109,7 +111,7 @@ export class RemoteControl {
   /** The performer takes control back (or cancels a link that was not used yet). */
   revoke(id) {
     const grant = this.grants.get(id);
-    if (!grant || FINISHED.includes(grant.status)) return 'Niet (meer) actief';
+    if (!grant || FINISHED.includes(grant.status)) return t('Not active (anymore)');
     this.finish(grant, 'revoked');
     return null;
   }
@@ -120,8 +122,14 @@ export class RemoteControl {
     grant.status = status;
     grant.endedAt = this.engine.now();
     this.engine.removeControl(grant);
-    const text = { done: 'afgelopen', refused: 'geweigerd', revoked: 'afgepakt', expired: 'link verlopen', missed: 'bediener niet aanwezig' }[status];
-    this.engine.emit('log', status === 'done' ? 'info' : 'warn', `controle ${grant.user}: ${text}`);
+    const text = {
+      done: 'control {user}: finished',
+      refused: 'control {user}: refused',
+      revoked: 'control {user}: taken back',
+      expired: 'control {user}: link expired',
+      missed: 'control {user}: controller not present',
+    }[status];
+    this.engine.emit('log', status === 'done' ? 'info' : 'warn', t(text, { user: grant.user }));
     this.engine.emit('change');
   }
 
@@ -223,6 +231,8 @@ export class RemoteControl {
   }
 
   // ---- Called by the public control server -----------------------------------
+  // Texts returned to the viewer are English; src/remote/server.js translates
+  // them into the viewer's language.
 
   byToken(tokenValue) {
     const given = Buffer.from(String(tokenValue ?? ''));
@@ -246,14 +256,14 @@ export class RemoteControl {
    * afterwards (also after a reload). Returns { secret } or { error, status }.
    */
   claim(grant, secret) {
-    if (!grant || grant.status === 'pending' || grant.status === 'refused') return { error: 'Deze link bestaat niet', status: 404 };
-    if (FINISHED.includes(grant.status)) return { error: 'Deze link is niet meer geldig', status: 410 };
+    if (!grant || grant.status === 'pending' || grant.status === 'refused') return { error: 'This link does not exist', status: 404 };
+    if (FINISHED.includes(grant.status)) return { error: 'This link is no longer valid', status: 410 };
     if (grant.secret) {
       if (this.owns(grant, secret)) return { secret: grant.secret };
-      return { error: 'Deze link is al op een ander apparaat geopend', status: 409 };
+      return { error: 'This link has already been opened on another device', status: 409 };
     }
     grant.secret = token(18);
-    this.engine.emit('log', 'info', `${grant.user} heeft de controlelink geopend`);
+    this.engine.emit('log', 'info', t('{user} opened the control link', { user: grant.user }));
     this.engine.emit('change');
     return { secret: grant.secret };
   }
@@ -268,14 +278,14 @@ export class RemoteControl {
 
   /** The viewer's choices. Returns an error text or null. */
   input(grant, data) {
-    if (!['ready', 'active'].includes(grant.status)) return 'Je hebt (nog) geen controle';
+    if (!['ready', 'active'].includes(grant.status)) return "You don't have control (yet)";
     const current = this.engine.current?.grant === grant;
     const drag = data?.drag;
     if (drag?.action === 'stop') {
       if (grant.drag?.id === drag.id) this.endDrag(grant);
       return null;
     }
-    if (current && this.engine.hold) return 'Alleen de performer kan hervatten';
+    if (current && this.engine.hold) return 'Only the performer can resume';
     const now = this.engine.now();
     if (drag?.action === 'move') {
       // Live positions have their own, higher budget so sliders stay usable
@@ -288,16 +298,16 @@ export class RemoteControl {
     if (grant.inputTimes.length >= MAX_INPUTS_PER_SECOND) return null; // silently drop floods
     grant.inputTimes.push(now);
     if (drag) return this.dragInput(grant, drag);
-    // The 'Muisbediening' option: stop the pattern, wait for dragging
+    // The 'Mouse control' option: stop the pattern, wait for dragging
     if (data?.mode === 'manual') {
-      if (!this.manualAvailable()) return 'Muisbediening is niet beschikbaar';
+      if (!this.manualAvailable()) return 'Mouse control is not available';
       this.endDrag(grant);
       grant.manualMode = true;
       this.engine.emit('change');
       return null;
     }
     if (typeof data?.pattern === 'string') {
-      if (!this.allowedPatterns().includes(data.pattern)) return 'Dit patroon is niet toegestaan';
+      if (!this.allowedPatterns().includes(data.pattern)) return 'This pattern is not allowed';
       this.endDrag(grant);
       grant.manualMode = false;
       grant.input.pattern = data.pattern;
@@ -318,11 +328,11 @@ export class RemoteControl {
     const info = engine.machine.info;
     if (engine.current?.grant !== grant || !this.connected(grant) || engine.hold
         || !info.connected || !info.inControl || info.status?.fault || !this.manualAvailable()) {
-      return 'Muisbediening is op dit moment niet beschikbaar';
+      return 'Mouse control is not available right now';
     }
-    if (typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id)) return 'Ongeldige muisbediening';
+    if (typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id)) return 'Invalid mouse control';
     if (action === 'start') {
-      if (grant.drag) return 'Muisbediening is al actief';
+      if (grant.drag) return 'Mouse control is already active';
       // 'move' stops a pattern by itself; the pattern route pauses first
       if (!engine.nativeManual()) engine.pauseViewerMotion();
       engine.sentMove = null;
@@ -330,8 +340,8 @@ export class RemoteControl {
       grant.manualMode = true;
       grant.drag = { id, position: null, expires: engine.now() + DRAG_LEASE_MS };
     } else {
-      if (action !== 'move' || grant.drag?.id !== id || engine.now() >= grant.drag.expires) return 'Muisbediening is gestopt';
-      if (!Number.isFinite(position)) return 'Ongeldige positie';
+      if (action !== 'move' || grant.drag?.id !== id || engine.now() >= grant.drag.expires) return 'Mouse control has stopped';
+      if (!Number.isFinite(position)) return 'Invalid position';
       // Several moves can be in flight; an older one arriving late must not win
       if (Number.isSafeInteger(seq)) {
         if (seq <= (grant.drag.seq ?? -1)) return null;

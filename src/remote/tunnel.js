@@ -1,11 +1,13 @@
 import { spawn } from 'node:child_process';
+import { t } from '../i18n.js';
 
 // Only the dedicated viewer listener can be shared. Never accept a target from the browser.
+// Texts are English; status() and the panel's API translate them into the server language.
 export function createTunnel(server, engine, launch = spawn) {
   const remote = engine.remote;
   let child, timeout, message = '';
   const status = () => ({
-    running: Boolean(child), url: remote.tunnelUrl || '', message,
+    running: Boolean(child), url: remote.tunnelUrl || '', message: t(message),
     local: /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/i.test(remote.settings.publicUrl),
   });
   function stop(reason = '') {
@@ -26,15 +28,15 @@ export function createTunnel(server, engine, launch = spawn) {
     if (child) return;
     const address = server.address();
     if (!address || !['127.0.0.1', '0.0.0.0', '::1'].includes(address.address))
-      return 'Gebruik 127.0.0.1 als remoteHost voor de tijdelijke link.';
+      return 'Use 127.0.0.1 as remoteHost for the temporary link.';
     if ([...remote.grants.values()].some(g => g.secret && ['ready', 'active'].includes(g.status)))
-      return 'Beëindig eerst de geopende kijkersbeurt.';
+      return 'End the open viewer turn first.';
     const host = address.address === '::1' ? '[::1]' : '127.0.0.1';
     message = '';
     const proc = child = launch('cloudflared', ['tunnel', '--no-autoupdate', '--url', `http://${host}:${address.port}`],
       { stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH, HOME: process.env.HOME } });
     timeout = setTimeout(() => {
-      if (child === proc) stop('Geen adres ontvangen. Controleer je internetverbinding en probeer opnieuw.');
+      if (child === proc) stop('No address received. Check your internet connection and try again.');
     }, 30000);
     for (const stream of [proc.stdout, proc.stderr]) {
       let buffer = '';
@@ -49,10 +51,10 @@ export function createTunnel(server, engine, launch = spawn) {
       });
     }
     proc.on('error', error => {
-      if (child === proc) stop(error.code === 'ENOENT' ? 'Installeer eerst cloudflared. Op Mac met Homebrew kan dat met brew install cloudflared.' : 'Kan cloudflared niet starten.');
+      if (child === proc) stop(error.code === 'ENOENT' ? 'Install cloudflared first. On a Mac with Homebrew: brew install cloudflared.' : 'Cannot start cloudflared.');
     });
     proc.on('exit', () => {
-      if (child === proc) stop('Tunnel verbroken. Controleer cloudflared en start opnieuw.');
+      if (child === proc) stop('Tunnel disconnected. Check cloudflared and start again.');
     });
   }
   server.on('close', () => stop());

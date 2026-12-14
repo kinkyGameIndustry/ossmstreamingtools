@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="nl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Virtuele OSSM</title>
+<title data-i18n>Virtual OSSM</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   :root {
@@ -33,19 +33,22 @@
   #log { max-height: 180px; overflow: auto; font: 12px/1.4 ui-monospace, monospace; list-style: none; padding: 0; margin: 0; }
   .lvl-error { color: var(--bad); } .lvl-warn { color: var(--warn); }
   .pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 13px; border: 1px solid var(--line); }
+  .lang-switch { display: inline-flex; gap: 2px; }
+  .lang-switch button { padding: 2px 7px; font-size: 12px; border-radius: 6px; color: var(--muted); }
+  .lang-switch button[aria-pressed="true"] { color: var(--text); border-color: var(--muted); }
 </style>
 </head>
 <body>
 <main>
   <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-    <h1>Virtuele OSSM</h1>
-    <span id="engine-kind" class="pill">…</span>
+    <h1 data-i18n>Virtual OSSM</h1>
+    <span style="display:inline-flex;align-items:center;gap:10px"><span id="engine-kind" class="pill">…</span><span id="lang"></span></span>
   </div>
 
   <div class="card">
-    <svg viewBox="0 0 640 120" aria-label="Machine">
+    <svg viewBox="0 0 640 120" aria-label="Machine" data-i18n-attr="aria-label">
       <rect x="20" y="40" width="160" height="50" rx="8" fill="var(--line)" />
-      <text x="100" y="70" text-anchor="middle" font-size="13" fill="var(--muted)">motor</text>
+      <text x="100" y="70" text-anchor="middle" font-size="13" fill="var(--muted)" data-i18n>motor</text>
       <rect x="180" y="58" width="440" height="14" rx="4" fill="var(--line)" />
       <line id="min-line" x1="0" x2="0" y1="30" y2="100" stroke="var(--muted)" stroke-dasharray="3 3" />
       <line id="max-line" x1="0" x2="0" y1="30" y2="100" stroke="var(--muted)" stroke-dasharray="3 3" />
@@ -59,61 +62,65 @@
 
   <div class="grid">
     <div class="card">
-      <h2>Machine</h2>
+      <h2 data-i18n>Machine</h2>
       <dl>
-        <dt>Engine</dt><dd id="s-engine">–</dd>
-        <dt>Patroon</dt><dd id="s-pattern">–</dd>
-        <dt>Motor</dt><dd id="s-motor">–</dd>
-        <dt>Kalibratie</dt><dd id="s-homing">–</dd>
-        <dt>Storing</dt><dd id="s-fault">–</dd>
-        <dt>Snelheid</dt><dd id="s-speed">–</dd>
-        <dt>Diepte / slag</dt><dd id="s-depth">–</dd>
-        <dt>Sensation</dt><dd id="s-sensation">–</dd>
-        <dt>Uptime</dt><dd id="s-uptime">–</dd>
+        <dt data-i18n>Engine</dt><dd id="s-engine">–</dd>
+        <dt data-i18n>Pattern</dt><dd id="s-pattern">–</dd>
+        <dt data-i18n>Motor</dt><dd id="s-motor">–</dd>
+        <dt data-i18n>Homing</dt><dd id="s-homing">–</dd>
+        <dt data-i18n>Fault</dt><dd id="s-fault">–</dd>
+        <dt data-i18n>Speed</dt><dd id="s-speed">–</dd>
+        <dt data-i18n>Depth / stroke</dt><dd id="s-depth">–</dd>
+        <dt data-i18n>Sensation</dt><dd id="s-sensation">–</dd>
+        <dt data-i18n>Uptime</dt><dd id="s-uptime">–</dd>
       </dl>
     </div>
 
     <div class="card">
-      <h2>Verbinding</h2>
+      <h2 data-i18n>Connection</h2>
       <dl>
-        <dt>Stream</dt><dd><code id="c-url"></code></dd>
-        <dt>Access key</dt><dd><code id="c-key"></code></dd>
-        <dt>Controlecode</dt><dd><strong id="c-code" style="font-size:20px;letter-spacing:.1em"></strong></dd>
-        <dt>Clients</dt><dd id="c-clients">–</dd>
-        <dt>Netwerk</dt><dd id="c-network">–</dd>
+        <dt data-i18n>Stream</dt><dd><code id="c-url"></code></dd>
+        <dt data-i18n>Access key</dt><dd><code id="c-key"></code></dd>
+        <dt data-i18n>Control code</dt><dd><strong id="c-code" style="font-size:20px;letter-spacing:.1em"></strong></dd>
+        <dt data-i18n>Clients</dt><dd id="c-clients">–</dd>
+        <dt data-i18n>Network</dt><dd id="c-network">–</dd>
       </dl>
     </div>
 
     <div class="card">
-      <h2>M5-remote (ESP-NOW, direct op de machine)</h2>
+      <h2 data-i18n>M5 remote (ESP-NOW, straight to the machine)</h2>
       <div class="buttons">
         <select id="r-pattern"></select>
-        <button id="r-play">Play</button>
-        <button id="r-pause">Pauze</button>
-        <button id="r-resume">Hervat</button>
-        <button id="r-stop" class="bad">Stop</button>
+        <button id="r-play" data-i18n>Play</button>
+        <button id="r-pause" data-i18n>Pause</button>
+        <button id="r-resume" data-i18n>Resume</button>
+        <button id="r-stop" class="bad" data-i18n>Stop</button>
       </div>
-      <label>Snelheid <input id="r-speed" type="range" min="0" max="100" value="30"><span id="r-speed-v">30</span></label>
-      <label>Diepte <input id="r-depth" type="range" min="0" max="100" value="50"><span id="r-depth-v">50</span></label>
-      <label>Slag <input id="r-stroke" type="range" min="0" max="100" value="50"><span id="r-stroke-v">50</span></label>
+      <label><span data-i18n>Speed</span> <input id="r-speed" type="range" min="0" max="100" value="30"><span id="r-speed-v">30</span></label>
+      <label><span data-i18n>Depth</span> <input id="r-depth" type="range" min="0" max="100" value="50"><span id="r-depth-v">50</span></label>
+      <label><span data-i18n>Stroke</span> <input id="r-stroke" type="range" min="0" max="100" value="50"><span id="r-stroke-v">50</span></label>
     </div>
 
     <div class="card">
-      <h2>Storingen simuleren</h2>
+      <h2 data-i18n>Simulate faults</h2>
       <div class="buttons">
-        <button data-action="wifi-drop" data-body='{"seconds":10}'>WiFi weg (10 s)</button>
-        <button data-action="freeze" data-body='{"seconds":5}'>Netwerk bevriest (5 s)</button>
-        <button data-action="fault" data-body='{"code":1}' class="bad">Motorstoring</button>
-        <button data-action="restart" class="bad">Herstart machine</button>
+        <button data-action="wifi-drop" data-body='{"seconds":10}' data-i18n>WiFi gone (10 s)</button>
+        <button data-action="freeze" data-body='{"seconds":5}' data-i18n>Network freezes (5 s)</button>
+        <button data-action="fault" data-body='{"code":1}' class="bad" data-i18n>Motor fault</button>
+        <button data-action="restart" class="bad" data-i18n>Restart machine</button>
       </div>
-      <label>Vertraging <input id="latency" type="range" min="0" max="1000" step="50" value="0"><span id="latency-v">0</span></label>
-      <div class="muted" style="font-size:13px;margin-top:6px">Herstart geeft een nieuwe controlecode, net als de echte firmware.</div>
+      <label><span data-i18n>Latency</span> <input id="latency" type="range" min="0" max="1000" step="50" value="0"><span id="latency-v">0</span></label>
+      <div class="muted" style="font-size:13px;margin-top:6px" data-i18n>A restart gives a new control code, just like the real firmware.</div>
     </div>
   </div>
 
-  <div class="card"><h2>Log</h2><ul id="log"></ul></div>
+  <div class="card"><h2 data-i18n>Log</h2><ul id="log"></ul></div>
 </main>
-<script>
+<script type="module">
+  import { initLang, languageSwitch, t } from '/i18n.js';
+  import '/i18n/nl-sim.js';
+
+  initLang({ browser: true });
   const $ = (id) => document.getElementById(id);
   const post = (action, body) => fetch(`/admin/${action}`, { method: 'POST', body: body ? JSON.stringify(body) : undefined });
   const pct = (v) => (v === null || v === undefined ? '–' : `${Math.round(v * 100)}%`);
@@ -142,15 +149,15 @@
     const s = JSON.parse(e.data);
     const first = !snap || snap.patterns.length !== s.patterns.length;
     snap = s;
-    $('engine-kind').textContent = !s.booted ? 'opstarten…'
-      : s.engineKind === 'firmware-wasm' ? `firmware-kern (WebAssembly)${s.commit ? ` · ${s.commit.slice(0, 8)}` : ''}` : 'JavaScript-model (firmware-WASM niet gebouwd)';
+    $('engine-kind').textContent = !s.booted ? t('starting…')
+      : s.engineKind === 'firmware-wasm' ? `${t('firmware core (WebAssembly)')}${s.commit ? ` · ${s.commit.slice(0, 8)}` : ''}` : t('JavaScript model (firmware WASM not built)');
     if (first) $('r-pattern').innerHTML = s.patterns.map((p) => `<option value="${p.idx}">${p.name}</option>`).join('');
     const m = s.machine;
     $('s-engine').textContent = m?.engine ?? '–';
     $('s-pattern').textContent = m && m.pattern !== null ? s.patterns[m.pattern]?.name : '–';
     $('s-motor').textContent = m?.motor ?? '–';
     $('s-homing').textContent = m ? `${m.homing} (${m.homingCount}×)` : '–';
-    $('s-fault').textContent = m?.fault ?? 'geen';
+    $('s-fault').textContent = m?.fault ?? t('none');
     $('s-speed').textContent = pct(m?.speed);
     $('s-depth').textContent = m ? `${pct(m.depth)} / ${pct(m.stroke)}` : '–';
     $('s-sensation').textContent = m ? m.sensation.toFixed(2) : '–';
@@ -159,8 +166,10 @@
     $('c-key').textContent = s.key;
     $('c-code').textContent = s.booted ? s.code : '……';
     $('c-clients').textContent = s.clients.length
-      ? s.clients.map((c) => `#${c.id}${c.controlling ? ' (in controle)' : ''}`).join(', ') : 'geen';
-    $('c-network').textContent = s.network.down ? `WiFi weg (${s.network.downLeft}s)` : s.network.frozen ? `bevroren (${s.network.frozenLeft}s)` : `ok${s.network.latencyMs ? `, ${s.network.latencyMs} ms vertraging` : ''}`;
+      ? s.clients.map((c) => `#${c.id}${c.controlling ? ` ${t('(in control)')}` : ''}`).join(', ') : t('none');
+    $('c-network').textContent = s.network.down ? t('WiFi gone ({seconds}s)', { seconds: s.network.downLeft })
+      : s.network.frozen ? t('frozen ({seconds}s)', { seconds: s.network.frozenLeft })
+      : s.network.latencyMs ? t('ok, {ms} ms latency', { ms: s.network.latencyMs }) : t('ok');
     if (m) {
       // Fractions of the machine range, as in the firmware
       const span = s.limits.maxPosition - s.limits.minPosition;
@@ -181,14 +190,24 @@
     $('target').setAttribute('x1', xOf(s.target)); $('target').setAttribute('x2', xOf(s.target));
     $('pos-text').textContent = `${s.position.toFixed(1)} mm · ${Math.round(s.velocity)} mm/s · ${s.phase}`;
   });
-  events.addEventListener('log', (e) => {
-    const l = JSON.parse(e.data);
+  // Log entries keep their English template, so a language switch can redo them
+  const logEntries = [];
+  const logItem = (l) => {
     const li = document.createElement('li');
     li.className = `lvl-${l.level}`;
-    li.textContent = `${new Date(l.at).toLocaleTimeString()} ${l.message}`;
-    $('log').prepend(li);
+    li.textContent = `${new Date(l.at).toLocaleTimeString()} ${t(l.text ?? l.message, l.params)}`;
+    return li;
+  };
+  events.addEventListener('log', (e) => {
+    const l = JSON.parse(e.data);
+    logEntries.unshift(l);
+    logEntries.length = Math.min(logEntries.length, 150);
+    $('log').prepend(logItem(l));
     while ($('log').children.length > 150) $('log').lastChild.remove();
   });
+  $('lang').append(languageSwitch());
+  // The snapshot comes in four times a second; only the log needs redoing
+  window.addEventListener('langchange', () => $('log').replaceChildren(...logEntries.map(logItem)));
 </script>
 </body>
 </html>

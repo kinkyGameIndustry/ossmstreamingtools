@@ -1,269 +1,286 @@
 # OSSM Tip Control
 
-Met OSSM Tip Control koppel je tips aan bewegingen van je OSSM. Je beheert de wachtrij en comfortgrenzen in het paneel, toont een overlay in OBS en kunt één kijker tijdelijk de bediening geven.
+**English** · [Nederlands](README.nl.md)
 
-## Kies hoe je wilt starten
+> [!IMPORTANT]
+> **Intended only for my own fork of the OSSM firmware.** This app works exclusively with [kinkyGameIndustry/ossm](https://github.com/kinkyGameIndustry/ossm), my fork of [ossm-rs/ossm](https://github.com/ossm-rs/ossm), using the WebSocket control that only exists in that fork (branch `feat/websocket-telemetry`). It does not work with the official ossm-rs firmware, the original OSSM firmware or other forks. This is not an official OSSM project, and no support is given for other setups. Use at your own risk.
 
-Installeer **Node.js 22 of nieuwer**. Dubbelklik op macOS op de juiste starter of voer het commando uit in de projectmap.
+OSSM Tip Control links tips to movements of your OSSM. You manage the queue and comfort limits in the panel, show an overlay in OBS, and can give one viewer temporary control.
 
-| Wat wil je doen? | Starter op macOS | Terminal | Instellingen |
+## Choose how to start
+
+Install **Node.js 22 or newer**. On macOS, double-click the right launcher, or run the command in the project folder.
+
+| What do you want to do? | macOS launcher | Terminal | Settings file |
 |---|---|---|---|
-| Live met je echte OSSM en Chaturbate | **Start OSSM Live.command** | `npm start` | `config.json` |
-| Je echte OSSM met testtips bedienen | **Start echte OSSM.command** | `npm run sim -- --real` | `sim/.runtime/real.json` |
-| Alles proberen zonder machine of account | Via Terminal | `npm run sim` | `sim/.runtime/config.json` |
+| Go live with your real OSSM and Chaturbate | **Start OSSM Live.command** | `npm start` | `config.json` |
+| Drive your real OSSM with test tips | **Start echte OSSM.command** | `npm run sim -- --real` | `sim/.runtime/real.json` |
+| Try everything without a machine or account | Via Terminal | `npm run sim` | `sim/.runtime/config.json` |
 
-**Beide Mac-starters kunnen de echte machine laten bewegen.** Kies voor een eerste kennismaking `npm run sim` en open [het testdashboard](http://127.0.0.1:8091/). Alleen de volledig virtuele omgeving maakt bij elke start een nieuwe testconfiguratie.
+**Both Mac launchers can make the real machine move.** For a first look, choose `npm run sim` and open [the test dashboard](http://127.0.0.1:8091/). Only the fully virtual environment creates a fresh test configuration on every start.
 
-Laat het terminalvenster open. Draai één omgeving tegelijk, want ze gebruiken standaard allemaal poort `4849` voor kijkerslinks. Gebruik **STOP** om de motor uit te zetten en **Ctrl+C** in de terminal om de app af te sluiten.
+Keep the terminal window open. Run one environment at a time, because by default they all use port `4849` for viewer links. Use **STOP** to switch the motor off and **Ctrl+C** in the terminal to quit the app.
 
-[Snel naar OBS](#obs-instellen) · [Kijkerslinks](#bediening-door-een-tipper) · [Problemen oplossen](#problemen-oplossen) · [Testomgeving](#virtuele-testomgeving)
+[OBS setup](#set-up-obs) · [Viewer links](#control-by-a-tipper) · [Troubleshooting](#troubleshooting) · [Test environment](#virtual-test-environment) · [Language](#language)
 
-## Echte OSSM koppelen
+## Language
 
-1. Gebruik firmware met WebSocket-bediening en verbind de OSSM met hetzelfde lokale netwerk als je computer. Zie [firmware en wifi](#firmware-en-wifi).
-2. Start de gewenste omgeving één keer om het bestand uit de tabel aan te maken. Sluit af met **Ctrl+C** voordat je het bestand bewerkt.
-3. Vul in het bestaande blok `ossm` de waarden van je eigen machine in. Bewaar de aanhalingstekens, ook bij een code die met nul begint.
-4. Start dezelfde omgeving opnieuw. Open de volledige **Panel**-link uit de terminal. Controleer of de app verbinding én de bediening heeft.
-5. Controleer **Instellingen → Comfortgrenzen**. Maak de bewegingsruimte vrij voordat je **START** bevestigt. De machine kan ook bij een lege wachtrij gaan kalibreren.
+The app is bilingual: **English** (default) and **Dutch**.
 
-| Veld | Wat vul je in? |
+- Choose the language with the **EN | NL** buttons in the panel or under **Settings → Language**. The choice is saved as `"language": "nl"` in the active configuration file and applies to the panel, the settings, the OBS overlay and the terminal messages.
+- To fix one page to a language, add `&lang=en` or `&lang=nl` to its link, for example `overlay.html#token=YOUR_TOKEN&lang=nl`.
+- A viewer with a personal control link gets the language of their browser and can switch with **EN | NL**.
+- The macOS launchers print their messages in the language of the configuration file.
+
+## Connect a real OSSM
+
+1. Use firmware from [my fork](https://github.com/kinkyGameIndustry/ossm) with WebSocket control, and connect the OSSM to the same local network as your computer. See [firmware and Wi-Fi](#firmware-and-wi-fi).
+2. Start the environment you want once, so the file from the table is created. Quit with **Ctrl+C** before you edit the file.
+3. Fill in your own machine's values in the existing `ossm` block. Keep the quotes, also for a code that starts with zero.
+4. Start the same environment again. Open the full **Panel** link from the terminal. Check that the app is connected *and* in control.
+5. Check **Settings → Comfort limits**. Clear the range of motion before you confirm **START**. The machine may also calibrate with an empty queue.
+
+| Field | What to fill in |
 |---|---|
-| `ossm.url` | `ws://ossm.local/ws` of het lokale IP-adres van de machine, bijvoorbeeld `ws://192.168.1.42/ws` |
-| `ossm.key` | De toegangssleutel van 43 tekens uit de QR-link van de M5-remote, tussen `#key=` en `&code=` |
-| `ossm.code` | De zes cijfers achter `&code=`. Na elke herstart van de OSSM krijg je een nieuwe code |
-| `ossm.reverseDepth` | Standaard `false`. Kies `true` als de fysieke diepte toeneemt wanneer de firmwarepositie daalt |
+| `ossm.url` | `ws://ossm.local/ws` or the machine's local IP address, for example `ws://192.168.1.42/ws` |
+| `ossm.key` | The 43-character access key from the M5 remote's QR link, between `#key=` and `&code=` |
+| `ossm.code` | The six digits after `&code=`. You get a new code after every restart of the OSSM |
+| `ossm.reverseDepth` | `false` by default. Choose `true` if the physical depth increases when the firmware position decreases |
 
-Een nieuwe controlecode kun je in het paneel invullen met **Instellen**. Die wijziging geldt voor de lopende sessie. Werk ook `ossm.code` in het actieve bestand bij als je de app later met dezelfde code wilt starten.
+You can enter a new control code in the panel with **Set code**. That change applies to the running session. Also update `ossm.code` in the active file if you want to start the app later with the same code.
 
-### Van testtips naar live
+### From test tips to live
 
-Werkt de echte OSSM al met testtips? Sluit de testomgeving af en neem alleen de machinegegevens uit `sim/.runtime/real.json` over in het blok `ossm` van `config.json`. Controleer de comfortgrenzen opnieuw. De testomgeving heeft een eigen tipbron, een vast testtoken en andere poorten.
+Does the real OSSM already work with test tips? Quit the test environment and copy only the machine details from `sim/.runtime/real.json` into the `ossm` block of `config.json`. Check the comfort limits again. The test environment has its own tip source, a fixed test token and different ports.
 
-Live maakt de app `config.json` aan op basis van [config.example.json](config.example.json). **Chaturbate staat standaard uit.** Maak in Chaturbate onder **Settings → Events API** een token aan. Vul in `config.json` de volledige persoonlijke Events API-URL in bij `sources.chaturbate.url` en zet `sources.chaturbate.enabled` op `true`. Start met `npm start` en controleer in de terminal of `chaturbate: verbonden` verschijnt.
+When live, the app creates `config.json` from [config.example.json](config.example.json). **Chaturbate is off by default.** In Chaturbate, create a token under **Settings → Events API**. In `config.json`, enter the full personal Events API URL at `sources.chaturbate.url` and set `sources.chaturbate.enabled` to `true`. Start with `npm start` and check that `chaturbate: connected` appears in the terminal.
 
-Bewaar je configuratiebestanden, QR-link en terminaluitvoer privé. De Events API-URL geeft toegang tot je events. Het paneel en OBS gebruiken hetzelfde geheime toegangstoken.
+Keep your configuration files, QR link and terminal output private. The Events API URL gives access to your events. The panel and OBS use the same secret access token.
 
-## OBS instellen
+## Set up OBS
 
-1. Open **Instellingen → OBS-overlay → OBS-URL kopiëren** in de omgeving die je gaat gebruiken.
-2. Kies in OBS **Bronnen → + → Browser**. Plak de volledige URL, inclusief `#token=…`. Stel de bron in op **1920 × 1080**.
-3. Controleer in de voorvertoning of de overlay reageert. Kopieer de URL opnieuw als je van test naar live wisselt.
+1. Open **Settings → OBS overlay → Copy OBS URL** in the environment you are going to use.
+2. In OBS choose **Sources → + → Browser**. Paste the full URL, including `#token=…`. Set the source to **1920 × 1080**.
+3. Check in the preview that the overlay responds. Copy the URL again when you switch between test and live.
 
-| Bestemming | Voorbeeld op dezelfde computer |
+| Destination | Example on the same computer |
 |---|---|
-| OBS live | `http://127.0.0.1:4747/overlay.html#token=JOUW_TOKEN` |
-| OBS met testtips | `http://127.0.0.1:4848/overlay.html#token=sim` |
-| Eigen bediening | De **Panel**-link uit de terminal met `/panel.html` |
-| Een kijker | Alleen de persoonlijke link met `/c/…` uit het paneel |
+| OBS live | `http://127.0.0.1:4747/overlay.html#token=YOUR_TOKEN` |
+| OBS with test tips | `http://127.0.0.1:4848/overlay.html#token=sim` |
+| Your own controls | The **Panel** link from the terminal, with `/panel.html` |
+| A viewer | Only the personal link with `/c/…` from the panel |
 
-`JOUW_TOKEN` is een voorbeeld. Gebruik de kopieerknop of de **Overlay**-link uit de terminal. Opties voeg je achter het token toe, bijvoorbeeld `&side=right&scale=1.2&menu=1`. Het tipmenu met bedragen verschijnt dan op alle sites die deze OBS-bron zien.
+`YOUR_TOKEN` is an example. Use the copy button or the **Overlay** link from the terminal. Add options after the token, for example `&side=right&scale=1.2&menu=1&lang=en`. The tip menu with amounts then appears on every site that shows this OBS source.
 
-Draait OBS op een andere computer? `127.0.0.1` verwijst altijd naar de computer waarop je de link opent. Op een vertrouwd lokaal netwerk kun je `server.host` op `0.0.0.0` zetten, de app herstarten en het lokale IP-adres van de app-computer gebruiken. Daarmee wordt ook het paneel bereikbaar op dat netwerk. Houd de testomgeving lokaal.
+Does OBS run on another computer? `127.0.0.1` always refers to the computer on which you open the link. On a trusted local network you can set `server.host` to `0.0.0.0`, restart the app and use the local IP address of the app's computer. That also makes the panel reachable on that network. Keep the test environment local.
 
-## Veiligheid
+## Safety
 
-| Situatie | Wat er gebeurt |
+| Situation | What happens |
 |---|---|
-| App gestart | **Hold**. Bij bevestiging gebruikt de app de geldige kalibratie van de OSSM. Na een motorstop of eerste inschakeling kalibreert hij eerst, ook met een lege wachtrij |
-| PAUZE (knop of spatie) | Motor blijft ingeschakeld bij een normale pauze. De kalibratie blijft geldig, actietimers staan stil en tips blijven binnenkomen |
-| STOP (knop of Esc) | Motor uit. Met **START** en bevestiging kalibreer je opnieuw |
-| Huidige overslaan | Beëindigt een gewone actie. Een kijkersbeurt gaat met de resterende tijd naar achteren. Overslaan geeft geen motorstop |
-| Pauze of stop via de M5-remote | Hold. Hervatten in het paneel, of op de remote als *meedoen met de remote* aan staat |
-| Verbinding weg, app vastgelopen of gecrasht | De **firmware** stopt de machine zelf (heartbeat 2 s). De app blijft in hold, ook als de verbinding terugkomt |
-| Storing op de machine | Hold |
-| Hervatten | Eerst wordt de startsnelheid ingesteld (0, of half met *halve snelheid*), 300 ms later hervat de machine. Daarna loopt de snelheid geleidelijk op |
-| Elke instelling | Begrensd door `limits` (comfortgrenzen) en daarna door de machinegrenzen in de firmware |
-| Wachtrij leeg | Na START blijft de gekalibreerde machine klaarstaan. Na een tipactie volgt het ingestelde rustgedrag |
+| App started | **Hold**. After confirmation the app uses the OSSM's valid calibration. After a motor stop or first power-up it calibrates first, also with an empty queue |
+| PAUSE (button or space) | The motor stays enabled during a normal pause. The calibration stays valid, action timers stop and tips keep coming in |
+| STOP (button or Esc) | Motor off. **START** plus confirmation calibrates again |
+| Skip current | Ends a normal action. A viewer turn moves to the back with its remaining time. Skipping does not stop the motor |
+| Pause or stop via the M5 remote | Hold. Resume in the panel, or on the remote if *resuming on the remote brings tip control back in* is on |
+| Connection lost, app frozen or crashed | The **firmware** stops the machine by itself (2 s heartbeat). The app stays on hold, also when the connection comes back |
+| Fault on the machine | Hold |
+| Resuming | First the starting speed is set (0, or half with *start at half speed*), 300 ms later the machine resumes. The speed then builds up gradually |
+| Every setting | Clamped by `limits` (comfort limits) and then by the machine limits in the firmware |
+| Queue empty | After START the calibrated machine stays ready. After a tip action the configured idle behavior follows |
 
-Stel de grenzen in en test ze **voordat** je live gaat.
+Set the limits and test them **before** you go live.
 
-## Instellingen voor de streamer
+## Settings for the streamer
 
-Kies **Instellingen** in het paneel en open een categorie via het zijmenu of de keuzelijst op je telefoon.
-Je kunt van categorie wisselen zonder wijzigingen te verliezen. Een actieve dieptetest stopt bij het verlaten van Comfortgrenzen.
-Houd de muis twee seconden boven een knop voor uitleg. Tik op **?** voor een patroonvoorbeeld.
-**Alles opslaan** geldt meteen voor alle categorieën, ook tijdens een stream,
-en wordt bewaard in het bestand van de gekozen omgeving. De server controleert en begrenst alles wat de pagina stuurt.
+Choose **Settings** in the panel and open a category from the side menu, or from the drop-down list on your phone.
+You can switch categories without losing changes. An active depth test stops when you leave Comfort limits.
+Hover over a button for two seconds for an explanation. Tap **?** for a pattern preview.
+**Save all** applies right away to all categories, also during a stream,
+and is stored in the file of the chosen environment. The server checks and clamps everything the page sends.
 
-| Categorie | Wat stel je hier in? |
+| Category | What you set here |
 |---|---|
-| Comfortgrenzen | Snelheid, dieptebereik, slaglengte, opbouw en versnelling voor muisbediening en dieptetest |
-| Gedrag & wachtrij | Rustgedrag, hervatten, M5-remote, tips tijdens pauze en maximale wachtrij |
-| Tipmenu | Tokenbereik, patroon, beweging, duur en wat er bij een volgende tip gebeurt |
-| Tipdoelen | Bedrag per doel en een eventuele beloning |
-| Kijkerslinks | Goedkeuring, patronen, muisbediening, limieten en geldigheid |
-| Sites | Omrekenfactor per site bij multistreamen |
-| OBS-overlay | Positie, grootte, namen, laatste tips, slagbalk, tipmenu en de URL voor OBS |
+| Language | English or Dutch for the panel, settings, overlay and messages |
+| Comfort limits | Speed, depth range, stroke length, ramp-up and acceleration for mouse control and the depth test |
+| Behavior & queue | Idle behavior, resuming, M5 remote, tips during a pause and maximum queue length |
+| Tip menu | Token range, pattern, motion, duration and what happens on a next tip |
+| Tip goals | Amount per goal and an optional reward |
+| Viewer links | Approval, patterns, mouse control, limits and validity |
+| Sites | Conversion factor per site when multistreaming |
+| OBS overlay | Position, size, names, latest tips, stroke bar, tip menu and the URL for OBS |
 
-### Diepte testen
+### Testing depth
 
-Bij **Comfortgrenzen** stel je minimale en maximale diepte in met de twee handgrepen op één balk.
-Zet **Live dieptetest** aan en kies Minimum of Maximum. De OSSM gebruikt zijn bestaande
-kalibratie om langzaam naar de gekozen positie te bewegen. Na een motorstop homet hij eerst. De balk toont ook de
-positie die de firmware aan de motor aanstuurt, in procenten
-en millimeters. Verlaag je het doel terwijl de OSSM nog naar het vorige diepere doel beweegt, dan
-remt hij af en beweegt hij met dezelfde kalibratie naar het nieuwe doel.
-Meet de firmware de rail bij het homen, dan gebruikt de app het gemeten bereik uit de live status.
-0% is het ondiepe uiteinde en 100% het diepe uiteinde van het gemeten bereik.
-Als de fysieke diepte van je opstelling toeneemt terwijl de firmwarepositie daalt,
-zet je `ossm.reverseDepth` op `true` in de configuratie en herstart je de app.
-De millimeters op de pagina blijven ten opzichte van het firmware-nulpunt.
-Beide dieptegrenzen gelden voor het diepste punt van de slag. De slaglengte bepaalt hoe ver
-de OSSM terugtrekt.
-De gekozen waarde bewaar je met **Opslaan**. Zet de schakelaar uit om
-de beweging te pauzeren. De tipbesturing hervat daarna via het paneel.
+Under **Comfort limits** you set the minimum and maximum depth with the two handles on one bar.
+Turn on **Live depth test** and choose Minimum or Maximum. The OSSM uses its existing
+calibration to move slowly to the chosen position. After a motor stop it homes first. The bar also shows the
+position the firmware drives the motor to, in percent
+and millimeters. If you lower the target while the OSSM is still moving to the previous, deeper target, it
+brakes and moves to the new target with the same calibration.
+If the firmware measures the rail while homing, the app uses the measured range from the live status.
+0% is the shallow end and 100% the deep end of the measured range.
+If the physical depth of your setup increases while the firmware position decreases,
+set `ossm.reverseDepth` to `true` in the configuration and restart the app.
+The millimeters on the page stay relative to the firmware zero point.
+Both depth limits apply to the deepest point of the stroke. The stroke length determines how far
+the OSSM pulls back.
+Keep the chosen value with **Save all**. Turn the switch off to
+pause the motion. Tip control then resumes from the panel.
 
-## Bediening door een tipper
+## Control by a tipper
 
-Een tipmenu-regel van het soort **Controle door tipper** (bijv. 300+ tokens = 3 minuten) laat één
-kijker de machine zelf bedienen via een eenmalige link.
+A tip menu row of the kind **Control by tipper** (e.g. 300+ tokens = 3 minutes) lets one
+viewer control the machine themselves through a one-time link.
 
-1. De tip komt binnen. Het paneel toont **dave kocht 3 min controle** met *Goedkeuren / Weigeren*
-   (of de link staat meteen klaar bij automatisch goedkeuren).
-2. Het paneel toont de link met *Link kopiëren*. Stuur hem in een privébericht naar de tipper.
-3. De kijker opent de link en ziet de resterende tijd, de machinebalk en de toegestane patronen. Met **?** bekijkt de kijker een bewegingsvoorbeeld. De animatie is een simulatie van het patroon.
-4. Zodra de kijker aan de beurt is, telt speeltijd met een geopende pagina mee. Bij handmatige bediening met `move` telt de tijd tijdens het slepen. Is de kijker afwezig, dan gaat de wachtrij na de ingestelde wachttijd verder.
-5. Jij kunt altijd **Afpakken**. Jouw PAUZE en STOP zetten zijn bediening en tijd stil. Met **HERVAT** geef je dezelfde kijker de bediening terug. Bij muisbediening moet de kijker opnieuw slepen.
-6. Met **Huidige overslaan** schuif je de lopende kijkersbeurt door naar het einde van de wachtrij. Dezelfde link en resterende tijd blijven geldig. Tijdens het wachten staat de bediening stil.
+1. The tip comes in. The panel shows **dave bought 3 min control** with *Approve / Refuse*
+   (or the link is ready right away with automatic approval).
+2. The panel shows the link with *Copy link*. Send it to the tipper in a private message.
+3. The viewer opens the link and sees the remaining time, the machine bar and the allowed patterns. With **?** the viewer sees a motion preview. The animation is a simulation of the pattern.
+4. As soon as it is the viewer's turn, play time counts while the page is open. With mouse control via `move`, time counts while dragging. If the viewer is absent, the queue moves on after the configured waiting time.
+5. You can always **Take away** control. Your PAUSE and STOP freeze their control and time. With **RESUME** you give the same viewer control back. With mouse control the viewer has to drag again.
+6. **Skip current** moves the running viewer turn to the end of the queue. The same link and remaining time stay valid. Control is frozen while waiting.
 
-### Snelheid en muisbediening
+### Speed and mouse control
 
-Bij een patroon kiest de kijker de snelheid als percentage van de toegestane snelheid. De laagste van de kijkerslimiet en je comfortgrens geldt. Bij een kijkerslimiet van 35% en een comfortgrens van 50% komt de schuif op 100% dus overeen met 35% van de machinesnelheid. **Beweging** toont de actuele snelheid in mm/s. Die varieert tijdens een slag. Diepte en slag kun je apart beschikbaar maken.
+With a pattern, the viewer chooses the speed as a percentage of the allowed speed. The lower of the viewer limit and your comfort limit applies. With a viewer limit of 35% and a comfort limit of 50%, the slider at 100% therefore equals 35% of the machine speed. **Motion** shows the actual speed in mm/s, which varies during a stroke. Depth and stroke can be made available separately.
 
-Schakel **Instellingen → Kijkerslinks → Muisbediening toestaan** in en sla op. De kijker kiest **Muisbediening**, houdt de muis of vinger ingedrukt op de machinebalk en sleept binnen het gekleurde bereik. De positie bepaalt het doel. De snelheidsschuif verdwijnt en **Volgsnelheid max** toont de bovengrens. Laat los om geen nieuwe doelen meer te sturen. Kies een patroon om terug te schakelen.
+Turn on **Settings → Viewer links → Allow mouse control** and save. The viewer chooses **Mouse control**, holds the mouse or a finger down on the machine bar and drags within the colored range. The position sets the target. The speed slider disappears and **Max follow speed** shows the upper limit. Let go to stop sending new targets. Choose a pattern to switch back.
 
-Firmware met `manual: true` en `move` kan een nieuw doel aannemen terwijl de machine nog beweegt en houdt het laatste doel vast. Oudere firmware gebruikt **Simple Stroke** en pauzeert bij loslaten. Dat kan schokkeriger aanvoelen. Bij geschikte firmware regel je onder **Comfortgrenzen** ook de versnelling voor muisbediening en de dieptetest.
+Firmware with `manual: true` and `move` can accept a new target while the machine is still moving and holds the last target. Older firmware uses **Simple Stroke** and pauses when you let go, which can feel jerkier. With suitable firmware you also set the acceleration for mouse control and the depth test under **Comfort limits**.
 
-### Toegang en privacy
+### Access and privacy
 
-- De link (144 bits willekeurig) werkt in één browserprofiel. Een ander profiel krijgt "al geopend".
-- Een link die niet op tijd geopend wordt, verloopt.
-- De bediener stuurt nooit de machine zelf aan. Zijn keuze is een actie voor de tip engine, met
-  eigen maxima die nooit boven je comfortgrenzen uitkomen, en met geleidelijk opbouwen.
-- De bedieningspagina draait op een **eigen server** (`server.remotePort`, standaard 4849) die
-  alleen `/c/<token>` kent. Panel, instellingen en API zijn daar niet bereikbaar. Strikte
-  Content-Security-Policy, geen referrer, niet indexeerbaar.
+- The link (144 random bits) works in one browser profile. Another profile gets "already opened".
+- A link that is not opened in time expires.
+- The controller never drives the machine directly. Their choice is an action for the tip engine, with
+  its own maximums that never exceed your comfort limits, and with gradual ramp-up.
+- The control page runs on a **separate server** (`server.remotePort`, default 4849) that
+  only knows `/c/<token>`. Panel, settings and API are not reachable there. Strict
+  Content-Security-Policy, no referrer, not indexable.
 
-### Gratis testen via internet zonder routerinstellingen
+### Free testing over the internet without router settings
 
-1. Installeer [cloudflared](https://developers.cloudflare.com/tunnel/downloads/) op de computer waarop de app draait. Op macOS met Homebrew gebruik je `brew install cloudflared`. Controleer met `cloudflared --version` of het programma gevonden wordt.
-2. Open **Kijkerslinks → Testtunnel starten** in het paneel en bevestig. Wacht tot het tijdelijke adres op `trycloudflare.com` verschijnt. Je hebt geen account, domein of inkomende routerpoort nodig.
-3. Keur de controletip goed. Kopieer de persoonlijke link bij de naam van de kijker en stuur die privé. Alleen het eerste browserprofiel dat de link opent krijgt toegang. **Zelf testen** neemt die toegang dus zelf in gebruik.
-4. Klik op **Tunnel stoppen** om alle goedgekeurde kijkerslinks in te trekken. Ook als het tunnelproces onverwacht stopt worden die links ingetrokken. Nog niet goedgekeurde aanvragen blijven staan. Bij een volgende start krijg je een nieuw adres.
+1. Install [cloudflared](https://developers.cloudflare.com/tunnel/downloads/) on the computer running the app. On macOS with Homebrew, use `brew install cloudflared`. Check with `cloudflared --version` that the program is found.
+2. Open **Viewer links → Start test tunnel** in the panel and confirm. Wait until the temporary address on `trycloudflare.com` appears. You need no account, domain or incoming router port.
+3. Approve the control tip. Copy the personal link next to the viewer's name and send it privately. Only the first browser profile that opens the link gets access, so **Test it yourself** uses up that access yourself.
+4. Click **Stop tunnel** to revoke all approved viewer links. Those links are also revoked if the tunnel process stops unexpectedly. Requests not yet approved stay. You get a new address on the next start.
 
-De tunnel gebruikt uitsluitend de aparte kijkersserver. Deel nooit de paneel- of OBS-link. Het tijdelijke adres blijft buiten de opgeslagen instellingen. Cloudflare verwerkt de verbinding en kan de URL zien. Gebruik [Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) voor tijdelijke tests. Er is geen beschikbaarheidsgarantie. Bij een bestaande cloudflared-configuratie kan Quick Tunnel weigeren te starten.
+The tunnel only uses the separate viewer server. Never share the panel or OBS link. The temporary address is not stored in the saved settings. Cloudflare handles the connection and can see the URL. Use [Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) for temporary tests only. There is no availability guarantee. With an existing cloudflared configuration, a Quick Tunnel may refuse to start.
 
-Quick Tunnels ondersteunen geen Server-Sent Events. De kijkerspagina vraagt daarom via dit adres regelmatig de actuele stand op. Na 1,2 seconde zonder nieuwe aanvraag telt de kijker als afwezig. Bij een trage verbinding of een tabblad op de achtergrond kan de beurt daardoor pauzeren. Lokale verbindingen gebruiken nog steeds de normale liveweergave.
+Quick Tunnels do not support Server-Sent Events. The viewer page therefore polls the current state regularly through this address. After 1.2 seconds without a new request, the viewer counts as absent. A slow connection or a background tab can therefore pause the turn. Local connections still use the normal live view.
 
-In het dashboard van de testomgeving staat een blok *Kijker met controle*. Tip met het voorbeeldmenu 300 of
-meer tokens, keur goed in het paneel, en klik *Open de nieuwste controlelink als kijker*.
+The test environment's dashboard has a *Viewer in control* block. Tip 300 or
+more tokens with the example menu, approve in the panel, and click *Open the newest control link as a viewer*.
 
-## Tipmenu en goals
+## Tip menu and goals
 
-- `tipMenu`: per item `min`/`max` (tokens), `pattern` (naam zoals de machine hem meldt, bijv.
-  `"Teasing Pounding"`), `speed`/`depth`/`stroke` (0..1), `sensation` (-1..1), `seconds`, en `mode`:
-  - `queue`: achteraan in de wachtrij;
-  - `replace`: vervangt de huidige actie;
-  - `stack`: dezelfde actie die al loopt, krijgt er tijd bij.
-- `goals`: opeenvolgende doelen in tokens. Met `action` komt er een actie in de wachtrij zodra het doel bereikt is.
-- `idle`: optioneel. Een actie voor als de wachtrij leeg is, anders pauzeert de machine.
-- `sites.<site>.tokenValue`: omrekenfactor als je op meerdere sites tegelijk streamt.
+- `tipMenu`: per item `min`/`max` (tokens), `pattern` (the name as the machine reports it, e.g.
+  `"Teasing Pounding"`), `speed`/`depth`/`stroke` (0..1), `sensation` (-1..1), `seconds`, and `mode`:
+  - `queue`: at the back of the queue;
+  - `replace`: replaces the current action;
+  - `stack`: the same action that is already running gets extra time.
+- `goals`: consecutive targets in tokens. With `action`, an action is queued as soon as the goal is reached.
+- `idle`: optional. An action for when the queue is empty, otherwise the machine pauses.
+- `sites.<site>.tokenValue`: conversion factor when you stream on several sites at once.
+- `language`: `"en"` (default) or `"nl"`.
 
-De beschikbare patronen komen van de verbonden firmware. Controleer na een firmwarewissel of de patronen uit je tipmenu nog beschikbaar zijn.
+The available patterns come from the connected firmware. After a firmware change, check that the patterns in your tip menu are still available.
 
-## Problemen oplossen
+## Troubleshooting
 
-| Wat zie je? | Wat controleer je eerst? |
+| What do you see? | What to check first |
 |---|---|
-| Testtips werken, live koppelen lukt niet | Controleer `ossm` in `config.json` en sluit de testomgeving af. Zie [Van testtips naar live](#van-testtips-naar-live) |
-| De OSSM is onbereikbaar | Controleer wifi en probeer het lokale IP-adres met `ws://` en `/ws` in het actieve bestand |
-| Wel verbonden, **START** blijft grijs | Geef de bediening vrij in andere apps. Vul de actuele zescijferige code in en kies **Instellen**. Beëindig een actieve dieptetest |
-| Tips komen binnen, maar de machine wacht | Lees de melding bovenaan het paneel. Controleer de wachtrij, het tokenbereik en of je na een pauze of storing moet hervatten |
-| `EADDRINUSE` bij het starten | Sluit de vorige sessie met **Ctrl+C**. Ook live en test delen de kijkerspoort `4849` |
-| OBS toont niets | Open het paneel via de terminal en kopieer de OBS-URL opnieuw. Controleer de poort en het volledige token |
-| Kijkerslink begint met `127.0.0.1` | Start de testtunnel, wacht op het publieke adres en kopieer de persoonlijke link opnieuw |
-| Testtunnel start niet | Controleer `cloudflared --version` en de foutmelding in de terminal. Controleer of een bestaande cloudflared-configuratie Quick Tunnels verhindert |
-| Muisbediening ontbreekt of hapert | Controleer de schakelaar, een bruikbaar dieptebereik, **Simple Stroke** en de firmwareondersteuning voor `move`. Vergelijk lokaal met de tunnel via een nieuwe testlink |
+| Test tips work, connecting live fails | Check `ossm` in `config.json` and quit the test environment. See [From test tips to live](#from-test-tips-to-live) |
+| The OSSM cannot be reached | Check Wi-Fi and try the local IP address with `ws://` and `/ws` in the active file |
+| Connected, but **START** stays grey | Release control in other apps. Enter the current six-digit code and choose **Set code**. End an active depth test |
+| Tips come in, but the machine waits | Read the message at the top of the panel. Check the queue, the token range and whether you need to resume after a pause or fault |
+| `EADDRINUSE` on start | Quit the previous session with **Ctrl+C**. Live and test also share the viewer port `4849` |
+| OBS shows nothing | Open the panel from the terminal and copy the OBS URL again. Check the port and the full token |
+| Viewer link starts with `127.0.0.1` | Start the test tunnel, wait for the public address and copy the personal link again |
+| Test tunnel does not start | Check `cloudflared --version` and the error message in the terminal. Check whether an existing cloudflared configuration blocks Quick Tunnels |
+| Mouse control is missing or stutters | Check the switch, a usable depth range, **Simple Stroke** and firmware support for `move`. Compare locally with the tunnel using a new test link |
 
-## Firmware en wifi
+## Firmware and Wi-Fi
 
-De fysieke koppeling vereist ossm-rs met de `websocket`-feature (`OSSM_WEBSOCKET=1`). Zie [WebSocket-telemetrie in de firmwarebron](https://github.com/kinkyGameIndustry/ossm/tree/feat/websocket-telemetry) voor de oorspronkelijke implementatie.
+The physical connection requires the firmware from my fork [kinkyGameIndustry/ossm](https://github.com/kinkyGameIndustry/ossm) with the `websocket` feature (`OSSM_WEBSOCKET=1`). This feature is not part of the official ossm-rs firmware. See [WebSocket telemetry in the firmware source](https://github.com/kinkyGameIndustry/ossm/tree/feat/websocket-telemetry) for the original implementation.
 
-De lokale Improv-build op commit `422b2fb` ondersteunt wifi-instelling via **Improv via BLE** in onder meer Home Assistant. Dat kan bij stilstand wanneer Bluetooth beschikbaar is, bijvoorbeeld zonder werkende thuiswifi. Na een geslaagde verbinding en zodra de motor uit staat, herstart deze build zonder Bluetooth. Gebruik daarna de nieuwe controlecode in het paneel.
+The local Improv build at commit `422b2fb` supports Wi-Fi setup via **Improv via BLE**, for instance in Home Assistant. That works at standstill when Bluetooth is available, for example without working home Wi-Fi. After a successful connection, and as soon as the motor is off, this build restarts without Bluetooth. Then use the new control code in the panel.
 
-De lokale buildnotities staan in `firmware/v3-beta/README.md` als die map aanwezig is. **Deel de lokale firmwarebestanden niet.** Ze kunnen de toegangssleutel en wifi-gegevens bevatten.
+The local build notes are in `firmware/v3-beta/README.md` if that folder exists. **Do not share the local firmware files.** They can contain the access key and Wi-Fi credentials.
 
-## Virtuele testomgeving
+## Virtual test environment
 
-Alles virtueel, zonder machine en zonder camsite-account:
+Everything virtual, without a machine and without a cam site account:
 
-| Onderdeel | Wat het is | Adres |
+| Part | What it is | Address |
 |---|---|---|
-| Virtuele OSSM | De **echte firmware-kern** (motion controller, Ruckig, pattern engine, homing) uit de firmware-repo, gecompileerd naar WebAssembly, achter hetzelfde versleutelde WebSocket-protocol als de firmware. Met een M5-remote en storingen (WiFi weg, bevroren netwerk, vertraging, motorstoring, herstart met nieuwe code) | http://127.0.0.1:8090 |
-| Nep-camsite | Een Chaturbate-achtige Events API (test de echte Chaturbate-koppeling) en een "Stripchat"-route via `/api/tip` (zoals de geplande extensie). Kijkers, tipbot, bursts, API-storing | http://127.0.0.1:8091/cam.html |
-| Tip Control | Deze app, met een eigen testconfiguratie | http://127.0.0.1:4848 |
-| **Dashboard** | Alles op één scherm, met de stream zoals OBS hem uitzendt (camerabeeld met overlay) | **http://127.0.0.1:8091** |
+| Virtual OSSM | The **real firmware core** (motion controller, Ruckig, pattern engine, homing) from the firmware repo, compiled to WebAssembly, behind the same encrypted WebSocket protocol as the firmware. With an M5 remote and faults (Wi-Fi lost, frozen network, latency, motor fault, restart with a new code) | http://127.0.0.1:8090 |
+| Fake cam site | A Chaturbate-like Events API (tests the real Chaturbate integration) and a "Stripchat" route via `/api/tip` (like the planned extension). Viewers, tip bot, bursts, API outage | http://127.0.0.1:8091/cam.html |
+| Tip Control | This app, with its own test configuration | http://127.0.0.1:4848 |
+| **Dashboard** | Everything on one screen, with the stream as OBS broadcasts it (camera picture with overlay) | **http://127.0.0.1:8091** |
 
-**Met Docker** (drie containers, de firmware wordt tijdens het bouwen opgehaald en gecompileerd):
+The test pages have their own **EN | NL** switch.
+
+**With Docker** (three containers; the firmware is fetched and compiled during the build):
 
 ```sh
 npm run sim:docker            # docker compose -f sim/docker-compose.yml up --build
 ```
 
-**Zonder Docker** (Node.js 22 of nieuwer; de firmware-WebAssembly wordt eenmalig gebouwd met Docker):
+**Without Docker** (Node.js 22 or newer; the firmware WebAssembly is built once with Docker):
 
 ```sh
-npm run sim:build             # firmware-kern -> sim/virtual-ossm/pkg (eenmalig)
-npm run sim                   # start alles, open http://127.0.0.1:8091
-npm run sim -- --js           # zonder WebAssembly: een eenvoudig JavaScript-model
+npm run sim:build             # firmware core -> sim/virtual-ossm/pkg (once)
+npm run sim                   # start everything, open http://127.0.0.1:8091
+npm run sim -- --js           # without WebAssembly: a simple JavaScript model
 ```
 
-Alleen de virtuele machine begint met controlecode `123456`. Na **Herstart machine** staat de nieuwe code op de machinepagina. Vul die in het paneel in. Zonder gebouwde WebAssembly kiest `npm run sim` automatisch het eenvoudigere JavaScript-model.
+Only the virtual machine starts with control code `123456`. After **Restart machine** the new code is shown on the machine page. Enter it in the panel. Without built WebAssembly, `npm run sim` automatically picks the simpler JavaScript model.
 
-Firmware-bron: `kinkyGameIndustry/ossm`, branch `feat/websocket-telemetry`. Een andere kies je met
-`docker build --build-arg FIRMWARE_REF=...` (zie `sim/Dockerfile`).
-Met je eigen lokale firmware-checkout naast dit project (`../ossm-nextgen/ossm-new`): `npm run sim:build:nextgen`. Haal eerst grote `target`-mappen weg of kopieer de bron zonder `target`; die worden anders mee naar Docker gestuurd.
+Firmware source: `kinkyGameIndustry/ossm`, branch `feat/websocket-telemetry`. Choose another with
+`docker build --build-arg FIRMWARE_REF=...` (see `sim/Dockerfile`).
+With your own local firmware checkout next to this project (`../ossm-nextgen/ossm-new`): `npm run sim:build:nextgen`. Remove large `target` folders first, or copy the source without `target`; otherwise they are sent to Docker too.
 
 **Tests:**
 
 ```sh
-npm test                      # unit tests van de tip engine
-npm run sim:test              # end-to-end: start de testomgeving en doorloopt de scenario’s
+npm test                      # unit tests of the tip engine
+npm run sim:test              # end-to-end: starts the test environment and runs the scenarios
 ```
 
-De scenario's: verbinden, tip vóór de start, START → kalibreren → opbouwen, Stripchat-route,
-pauze via de M5-remote, bevroren netwerk (de heartbeat stopt de machine), WiFi weg, herstart met
-nieuwe code, motorstoring, een burst van tips, STOP binnen 0,3 s, langzaam hervatten na pauze,
-pauze tijdens een rustmoment van Stop'n'Go, foute instellingen, instellingen die meteen gelden,
-en bediening door een tipper via de publieke server (eenmalige link, tweede apparaat geweigerd,
-grenzen, afpakken).
-Controleer in de testuitvoer welke firmwaretests zijn overgeslagen.
+The scenarios: connecting, a tip before the start, START → calibrate → ramp up, Stripchat route,
+pause via the M5 remote, frozen network (the heartbeat stops the machine), Wi-Fi lost, restart with
+a new code, motor fault, a burst of tips, STOP within 0.3 s, slow resume after a pause,
+pause during a rest moment of Stop'n'Go, invalid settings, settings that apply right away,
+and control by a tipper through the public server (one-time link, second device refused,
+limits, taking control away, and the viewer page in both languages).
+Check in the test output which firmware tests were skipped.
 
-**Firmware-wijzigingen testen:** zet een firmware-checkout in `firmware/ossm` en bouw daaruit:
+**Testing firmware changes:** put a firmware checkout in `firmware/ossm` and build from it:
 
 ```sh
 npm run sim:build:local       # firmware/ossm -> sim/virtual-ossm/pkg
 ```
 
-## Historische metingen in de simulator
+## Historical measurements in the simulator
 
-Onderstaande resultaten komen uit de simulatie van `fix/fast-stop-and-resume-speed`. Ze beschrijven die specifieke firmwareversie. De stopafstand en stoptijd van een fysieke machine kunnen afwijken.
+The results below come from simulating `fix/fast-stop-and-resume-speed`. They describe that specific firmware version. The stopping distance and stopping time of a physical machine may differ.
 
-| Probleem | Oorzaak | Voor | Na |
+| Problem | Cause | Before | After |
 |---|---|---|---|
-| STOP tijdens een langzame beweging | De stop erfde de jerk-limiet van de slag (∝ snelheid³, bijv. 10 mm/s³ bij 9 mm/s) | 5,5 s, 9 mm doorschuiven, snelheid liep eerst op | 10 ms, 0,03 mm |
-| STOP bij gemiddelde snelheid (0,3) | Idem | 470 ms, 52 mm | 20 ms, 2 mm |
-| STOP bij volle snelheid | Idem | 130 ms, 49 mm | 30 ms, 11 mm |
-| Hervatten na pauze op de oude snelheid | Nieuwe snelheid werd tijdens de pauze weggegooid, en de pattern engine stuurt wijzigingen pas na max. 250 ms door | 180 mm/s | 1 mm/s, daarna opbouwen |
-| Pauze tussen twee slagen (bijv. rust in Stop'n'Go) | Ongeldige overgang `Ready → Pause`: de engine stopte in plaats van te pauzeren | Gestopt | Gepauzeerd |
-| Hervatten tijdens het afremmen naar de pauze | Ongeldige overgang: de engine stopte | Gestopt | Gaat verder |
-| STOP of pauze vlak na het homen | Ongeldige overgang in `PostHome`: de motor bleef aan | Motor bleef aan | Stopt / pauzeert |
-| Stop die nooit afrondt (issue #218) | Ruckig-fouten werden stil genegeerd | Kon blijven hangen | Na uiterlijk 0,5 s positie vasthouden |
+| STOP during a slow movement | The stop inherited the stroke's jerk limit (∝ speed³, e.g. 10 mm/s³ at 9 mm/s) | 5.5 s, 9 mm overrun, speed first went up | 10 ms, 0.03 mm |
+| STOP at medium speed (0.3) | Same | 470 ms, 52 mm | 20 ms, 2 mm |
+| STOP at full speed | Same | 130 ms, 49 mm | 30 ms, 11 mm |
+| Resuming after a pause at the old speed | The new speed was discarded during the pause, and the pattern engine only passes changes on after up to 250 ms | 180 mm/s | 1 mm/s, then ramping up |
+| Pause between two strokes (e.g. rest in Stop'n'Go) | Invalid transition `Ready → Pause`: the engine stopped instead of pausing | Stopped | Paused |
+| Resuming while braking towards the pause | Invalid transition: the engine stopped | Stopped | Continues |
+| STOP or pause right after homing | Invalid transition in `PostHome`: the motor stayed on | Motor stayed on | Stops / pauses |
+| A stop that never finishes (issue #218) | Ruckig errors were silently ignored | Could hang | Holds position after at most 0.5 s |
 
-## Grenzen van de huidige koppeling
+## Limits of the current integration
 
-- In de lokale bronversie onder `firmware/ossm` negeert `PatternSender::send` een mislukte `try_send`. Bij een volle wachtrij kan ook een stopopdracht verloren gaan. Controleer welke firmware je gebruikt en houd een fysieke stopmogelijkheid binnen bereik.
-
-- Eén client tegelijk kan de WebSocket-bediening hebben. De M5-remote via ESP-NOW kan daarnaast een pauze of stop geven.
-- De app past de comfortgrenzen toe op de opdrachten die ze zelf verstuurt. Controleer de instellingen opnieuw wanneer je van bediening wisselt.
-- Chaturbate heeft een ingebouwde Events API-koppeling. De Stripchat-route in het testdashboard simuleert een verzoek naar `POST /api/tip`. Voor echte tips van andere sites is een aparte integratie nodig.
+- In the local source version under `firmware/ossm`, `PatternSender::send` ignores a failed `try_send`. With a full queue, a stop command can also be lost. Check which firmware you use and keep a physical way to stop within reach.
+- One client at a time can have WebSocket control. The M5 remote via ESP-NOW can additionally pause or stop.
+- The app applies the comfort limits to the commands it sends itself. Check the settings again when you switch control.
+- Chaturbate has a built-in Events API integration. The Stripchat route in the test dashboard simulates a request to `POST /api/tip`. Real tips from other sites need a separate integration.

@@ -166,7 +166,7 @@ if (wanted !== 'js') {
   try {
     machine = await loadFirmware();
   } catch (error) {
-    parentPort.postMessage({ type: 'log', level: 'error', message: `firmware WebAssembly failed to load: ${error.message}` });
+    parentPort.postMessage({ type: 'log', level: 'error', message: 'firmware WebAssembly failed to load: {error}', params: { error: error.message } });
   }
 }
 if (!machine) machine = fallbackMachine();

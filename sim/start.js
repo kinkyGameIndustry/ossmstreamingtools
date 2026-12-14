@@ -31,7 +31,7 @@ if (!useRealMachine || !existsSync(configPath)) {
 
 const wasmBuilt = existsSync(join(ROOT, 'sim', 'virtual-ossm', 'pkg', 'virtual_ossm_bg.wasm'));
 if (!useRealMachine && !wasmBuilt && !useJs) {
-  console.log('Let op: firmware-WebAssembly niet gebouwd (npm run sim:build). Ik gebruik het JavaScript-model.\n');
+  console.log('Note: firmware WebAssembly not built (npm run sim:build). Using the JavaScript model.\n');
 }
 
 const COLORS = { ossm: 36, cam: 33, app: 35 };
@@ -54,7 +54,7 @@ function start(name, script, args, env) {
   }
   child.on('exit', (code) => {
     if (!shuttingDown) {
-      console.log(`${prefix}gestopt (code ${code}), alles afsluiten`);
+      console.log(`${prefix}stopped (code ${code}), shutting everything down`);
       shutdown();
     }
   });
@@ -78,8 +78,8 @@ setTimeout(() => start('app', 'src/main.js', [configPath], {}), 800);
 setTimeout(() => {
   console.log(`
   ┌──────────────────────────────────────────────────────────────┐
-  │  Testomgeving draait:  http://127.0.0.1:${ports.cam}/                   │
-  │  Ctrl+C stopt alles.                                         │
+  │  Test environment running:  http://127.0.0.1:${ports.cam}/           │
+  │  Ctrl+C stops everything.                                    │
   └──────────────────────────────────────────────────────────────┘
 `);
 }, 1500);

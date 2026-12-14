@@ -205,7 +205,7 @@ test('after START the machine homes, plays the tipped pattern and ramps up', asy
 
 test('a Stripchat tip (extension route) is queued too', async () => {
   await cam('tip', { site: 'stripchat', user: 'bob', tokens: 50 });
-  await waitFor('stripchat tip queued', () => s().queue.some((q) => q.site === 'stripchat' && q.name === 'Dieper'));
+  await waitFor('stripchat tip queued', () => s().queue.some((q) => q.site === 'stripchat' && q.name === 'Deeper'));
 });
 
 test('pausing on the machine (M5 remote) puts the app on hold, and only START resumes', async () => {
@@ -260,7 +260,7 @@ test('a motor fault holds the app and START is refused', async () => {
   await machine('fault', { code: 1 });
   await waitFor('hold fault', () => s().hold?.reason === 'fault');
   const result = await app('resume');
-  assert.match(result.error ?? '', /Storing/);
+  assert.match(result.error ?? '', /Machine fault/);
 });
 
 test('a burst of tips is counted once each', async () => {
@@ -339,7 +339,7 @@ test("a pause during Stop'n'Go's rest pauses instead of stopping", async (t) => 
 test('invalid settings are refused with reasons', async () => {
   const { settings } = await getSettings();
   const result = await saveSettings({ ...settings, limits: { ...settings.limits, minDepth: 0.9, maxDepth: 0.5 } });
-  assert.ok(result.errors.some((e) => /diepte/.test(e)));
+  assert.ok(result.errors.some((e) => /depth/.test(e)));
 });
 
 test("settings apply live: with 'follow', resuming on the remote resumes tip control", async () => {
@@ -396,12 +396,20 @@ test('a tipper buys control, opens the one-time link and drives the machine with
   const page = await fetch(`${REMOTE}${path}`);
   assert.equal(page.status, 200);
   assert.match(page.headers.get('content-security-policy'), /default-src 'none'/);
+  // Language core, Dutch texts and pattern help inlined as one classic script
+  const html = await page.text();
+  assert.match(html, /function initLang/);
+  assert.match(html, /'Kies wat de machine doet'/);
+  assert.doesNotMatch(html, /__I18N__|__PATTERN_HELP__|^\s*(import|export) /m);
 
-  // First device gets it, a second device does not
+  // First device gets it, a second device does not (errors in the viewer's language)
   const claim = await post(`${REMOTE}${path}/claim`, {});
   assert.ok(claim.secret);
   const other = await fetch(`${REMOTE}${path}/claim`, { method: 'POST', body: '{}' });
   assert.equal(other.status, 409);
+  assert.match((await other.json()).error, /another device/);
+  const otherDutch = await fetch(`${REMOTE}${path}/claim`, { method: 'POST', body: '{"lang":"nl"}' });
+  assert.match((await otherDutch.json()).error, /ander apparaat/);
   const sneaky = await fetch(`${REMOTE}${path}/events?secret=wrong`);
   assert.equal(sneaky.status, 403);
 
@@ -424,7 +432,7 @@ test('a tipper buys control, opens the one-time link and drives the machine with
   assert.ok(m().machine.speed <= 0.35 + 1e-6, `speed ${m().machine.speed}`);
 
   const drag = (action, position, id = 'b'.repeat(32)) => viewer({ drag: { action, position, id } });
-  assert.match((await drag('start')).error, /niet beschikbaar/);
+  assert.match((await drag('start')).error, /not available/);
   await saveSettings({
     ...settings,
     remoteControl: { ...settings.remoteControl, approval: 'manual', allow: 'patterns-sliders', manual: true, maxSpeed: 0.08, maxDepth: 0.65, maxStroke: 0.15 },
@@ -576,11 +584,11 @@ test('a tipper buys control, opens the one-time link and drives the machine with
   // (The firmware's manual mode stops following and ends the last short move)
   await waitFor('performer pause disables viewer motion', () => view.value?.state === 'paused'
     && (native ? m().machine.engine === 'ready' && m().machine.motor === 'ready' : m().machine.motor === 'paused'));
-  assert.match((await viewer({ pattern: 'Deeper', speed: 1 })).error, /Alleen de performer/);
-  assert.match((await drag('start')).error, /Alleen de performer/);
+  assert.match((await viewer({ pattern: 'Deeper', speed: 1 })).error, /Only the performer/);
+  assert.match((await drag('start')).error, /Only the performer/);
   await app('resume');
   await waitFor('the same viewer can use the controls again', () => view.value?.state === 'active');
-  assert.match((await drag('move', 1)).error, /gestopt/);
+  assert.match((await drag('move', 1)).error, /stopped/);
   const newDrag = 'c'.repeat(32);
   assert.deepEqual(await drag('start', null, newDrag), { ok: true });
   renewal = setInterval(() => { drag('move', 0.5, newDrag).catch(() => {}); }, 200);
@@ -597,10 +605,10 @@ test('a tipper buys control, opens the one-time link and drives the machine with
   assert.equal(view.value.ahead, 1);
   assert.ok(view.value.remaining <= remaining && view.value.remaining >= remaining - 1);
   assert.equal(s().controls.find((item) => item.id === id).link, link);
-  assert.match((await drag('move', 1, newDrag)).error, /niet beschikbaar/);
+  assert.match((await drag('move', 1, newDrag)).error, /not available/);
   await app('skip');
   await waitFor('the same viewer can control again after the other tip', () => view.value?.state === 'active');
-  assert.match((await drag('move', 1, newDrag)).error, /gestopt/);
+  assert.match((await drag('move', 1, newDrag)).error, /stopped/);
   const resumedDrag = 'd'.repeat(32);
   assert.deepEqual(await drag('start', null, resumedDrag), { ok: true });
   renewal = setInterval(() => { drag('move', 0.5, resumedDrag).catch(() => {}); }, 200);
@@ -634,7 +642,7 @@ test('the depth preview reaches 70%, tracks edits and stops when the settings ta
     assert.deepEqual(await preview('on'), { ok: true });
     await waitFor('depth preview is armed', () => s().depthPreview?.id === id);
     assert.equal(s().hold.reason, 'depth-preview');
-    assert.match((await app('resume')).error, /dieptetest/);
+    assert.match((await app('resume')).error, /depth test/);
 
     renewal = setInterval(() => { preview('update').catch(() => {}); }, 250);
     const positionAt = (fraction) => {
@@ -679,7 +687,7 @@ test('the depth preview reaches 70%, tracks edits and stops when the settings ta
     await waitFor('expired preview stops the motor', () => !s().depthPreview && holding());
     assert.equal(m().machine.homingCount, previewHomes);
     assert.equal(s().hold.reason, 'depth-preview');
-    assert.match((await preview('update')).error, /gestopt/);
+    assert.match((await preview('update')).error, /stopped/);
   } finally {
     clearInterval(renewal);
     motion.stop();
