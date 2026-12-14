@@ -291,11 +291,14 @@ export class FirmwareUpdater extends EventEmitter {
         for await (const chunk of response) body += chunk;
         let result = {};
         try { result = JSON.parse(body); } catch { /* not JSON */ }
-        if (response.statusCode === 200 && result.ok) resolve();
-        else reject(new Error(refusalText(result.reason ?? `HTTP ${response.statusCode}`)));
+        if (response.statusCode === 200 && result.ok) return resolve();
+        reject(new Error(refusalText(result.reason ?? `HTTP ${response.statusCode}`)));
+        // A refusal can come before the whole image is sent: stop sending
+        request.destroy();
       });
       const writeMore = () => {
         while (sent < image.length) {
+          if (request.destroyed) return;
           const chunk = image.subarray(sent, sent + UPLOAD_CHUNK);
           sent += chunk.length;
           // Progress by what the socket took; the machine reads it as it writes flash

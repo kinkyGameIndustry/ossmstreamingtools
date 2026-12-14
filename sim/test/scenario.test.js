@@ -747,7 +747,8 @@ test('a firmware update over WiFi stops the machine and installs; one that does 
   assert.equal(done.job.phase, 'done', done.job.error);
   assert.equal(done.current.version, '2.2.0');
   assert.equal(done.current.rolledBack, false);
-  assert.equal(s().firmwareUpdate, false);
+  // The panel's snapshot follows shortly after (it is sent at most every 100 ms)
+  await waitFor('update flag cleared in the panel', () => s().firmwareUpdate === false, 2000);
   assert.ok(s().hold, 'tips wait for START after an update');
 
   // The restart made a new control code, like the real firmware
