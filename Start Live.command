@@ -19,9 +19,9 @@ if ! command -v node >/dev/null || ! node -e 'process.exit(Number(process.versio
 fi
 
 if [[ ! -f config.json ]]; then
-  msg 'On this first start the app creates config.json in the project folder.' 'De app maakt bij deze eerste start config.json aan in de projectmap.'
-  msg 'Fill in the url, key and code of your machine under ossm there and start again.' 'Vul daarin onder ossm de url, key en code van je machine in en start opnieuw.'
+  msg 'First start: the app creates config.json in the project folder.' 'Eerste start: de app maakt config.json aan in de projectmap.'
+  msg 'Enter your machine'\''s url, key and code under "ossm" in that file, then start again.' 'Vul in dat bestand onder "ossm" de url, key en code van je machine in en start opnieuw.'
 fi
 print 'OSSM Tip Control · Live'
-msg 'Open the Panel link that appears below. Press Ctrl+C to close the app.' 'Open de Panel-link die hieronder verschijnt. Met Ctrl+C sluit je de app af.'
+msg 'Open the Panel link shown below. Press Ctrl+C to quit the app.' 'Open de Panel-link hieronder. Met Ctrl+C sluit je de app af.'
 exec node ./src/main.js

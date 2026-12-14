@@ -3,7 +3,7 @@
 **English** · [Nederlands](README.nl.md)
 
 > [!IMPORTANT]
-> **Intended only for my own fork of the OSSM firmware.** This app works exclusively with [kinkyGameIndustry/ossm](https://github.com/kinkyGameIndustry/ossm), my fork of [ossm-rs/ossm](https://github.com/ossm-rs/ossm), using the WebSocket control that only exists in that fork (branch `feat/websocket-telemetry`). It does not work with the official ossm-rs firmware, the original OSSM firmware or other forks. This is not an official OSSM project, and no support is given for other setups. Use at your own risk.
+> **Intended only for my own fork of the OSSM firmware.** This app works exclusively with [kinkyGameIndustry/ossm](https://github.com/kinkyGameIndustry/ossm), my fork of [ossm-rs/ossm](https://github.com/ossm-rs/ossm), using the WebSocket control that only exists in that fork: release [v2.0.0](https://github.com/kinkyGameIndustry/ossm/releases/tag/v2.0.0) or newer, built from the branch [`feat/websocket-telemetry`](https://github.com/kinkyGameIndustry/ossm/tree/feat/websocket-telemetry). That firmware is not on the fork's `main` branch, which only holds its description. It does not work with the official ossm-rs firmware, the original OSSM firmware or other forks. This is not an official OSSM project, and no support is given for other setups. Use at your own risk.
 
 OSSM Tip Control links tips to movements of your OSSM. You manage the queue and comfort limits in the panel, show an overlay in OBS, and can give one viewer temporary control.
 
@@ -13,8 +13,8 @@ Install **Node.js 22 or newer**. On macOS, double-click the right launcher, or r
 
 | What do you want to do? | macOS launcher | Terminal | Settings file |
 |---|---|---|---|
-| Go live with your real OSSM and Chaturbate | **Start OSSM Live.command** | `npm start` | `config.json` |
-| Drive your real OSSM with test tips | **Start echte OSSM.command** | `npm run sim -- --real` | `sim/.runtime/real.json` |
+| Go live with your real OSSM and Chaturbate | **Start Live.command** | `npm start` | `config.json` |
+| Drive your real OSSM with test tips | **Start Test with Real OSSM.command** | `npm run sim -- --real` | `sim/.runtime/real.json` |
 | Try everything without a machine or account | Via Terminal | `npm run sim` | `sim/.runtime/config.json` |
 
 **Both Mac launchers can make the real machine move.** For a first look, choose `npm run sim` and open [the test dashboard](http://127.0.0.1:8091/). Only the fully virtual environment creates a fresh test configuration on every start.
@@ -34,7 +34,7 @@ The app is bilingual: **English** (default) and **Dutch**.
 
 ## Connect a real OSSM
 
-1. Use firmware from [my fork](https://github.com/kinkyGameIndustry/ossm) with WebSocket control, and connect the OSSM to the same local network as your computer. See [firmware and Wi-Fi](#firmware-and-wi-fi).
+1. Flash [firmware v2.0.0](https://github.com/kinkyGameIndustry/ossm/releases/tag/v2.0.0) or newer from my fork (WebSocket control), and connect the OSSM to the same local network as your computer. See [firmware and Wi-Fi](#firmware-and-wi-fi).
 2. Start the environment you want once, so the file from the table is created. Quit with **Ctrl+C** before you edit the file.
 3. Fill in your own machine's values in the existing `ossm` block. Keep the quotes, also for a code that starts with zero.
 4. Start the same environment again. Open the full **Panel** link from the terminal. Check that the app is connected *and* in control.
@@ -203,7 +203,7 @@ The available patterns come from the connected firmware. After a firmware change
 
 ## Firmware and Wi-Fi
 
-The physical connection requires the firmware from my fork [kinkyGameIndustry/ossm](https://github.com/kinkyGameIndustry/ossm) with the `websocket` feature (`OSSM_WEBSOCKET=1`). This feature is not part of the official ossm-rs firmware. See [WebSocket telemetry in the firmware source](https://github.com/kinkyGameIndustry/ossm/tree/feat/websocket-telemetry) for the original implementation.
+The physical connection requires the firmware from my fork [kinkyGameIndustry/ossm](https://github.com/kinkyGameIndustry/ossm) with the `websocket` feature (`OSSM_WEBSOCKET=1`). This feature is not part of the official ossm-rs firmware. Use the [v2.0.0 release](https://github.com/kinkyGameIndustry/ossm/releases/tag/v2.0.0) (flash it with the Espressif Web Flasher, as described there) or build the branch [`feat/websocket-telemetry`](https://github.com/kinkyGameIndustry/ossm/tree/feat/websocket-telemetry), which holds the source and the protocol documentation. The fork's `main` branch does not contain this firmware.
 
 The local Improv build at commit `422b2fb` supports Wi-Fi setup via **Improv via BLE**, for instance in Home Assistant. That works at standstill when Bluetooth is available, for example without working home Wi-Fi. After a successful connection, and as soon as the motor is off, this build restarts without Bluetooth. Then use the new control code in the panel.
 
@@ -238,7 +238,7 @@ npm run sim -- --js           # without WebAssembly: a simple JavaScript model
 
 Only the virtual machine starts with control code `123456`. After **Restart machine** the new code is shown on the machine page. Enter it in the panel. Without built WebAssembly, `npm run sim` automatically picks the simpler JavaScript model.
 
-Firmware source: `kinkyGameIndustry/ossm`, branch `feat/websocket-telemetry`. Choose another with
+Firmware source: `kinkyGameIndustry/ossm`, branch `feat/websocket-telemetry` (not `main`). Choose another branch or tag, such as `v2.0.0`, with
 `docker build --build-arg FIRMWARE_REF=...` (see `sim/Dockerfile`).
 With your own local firmware checkout next to this project (`../ossm-nextgen/ossm-new`): `npm run sim:build:nextgen`. Remove large `target` folders first, or copy the source without `target`; otherwise they are sent to Docker too.
 
