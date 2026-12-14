@@ -9,12 +9,15 @@ OSSM Tip Control links tips to movements of your OSSM. You manage the queue and 
 
 ## Choose how to start
 
-Install **Node.js 22 or newer**. On macOS, double-click the right launcher, or run the command in the project folder.
+Install **Node.js 22 or newer**. On macOS, double-click the right launcher, or run the command in the project folder. OST stands for OSSM Streaming Tools:
+
+- **OST** is the live app: your real OSSM with real tips.
+- **OST Emulation** drives your real OSSM with emulated test tips from a fake cam site, so you can test safely before going live.
 
 | What do you want to do? | macOS launcher | Terminal | Settings file |
 |---|---|---|---|
-| Go live with your real OSSM and Chaturbate | **Start Live.command** | `npm start` | `config.json` |
-| Drive your real OSSM with test tips | **Start Test with Real OSSM.command** | `npm run sim -- --real` | `sim/.runtime/real.json` |
+| Go live with your real OSSM and Chaturbate | **OST.command** | `npm start` | `config.json` |
+| Drive your real OSSM with test tips | **OST Emulation.command** | `npm run sim -- --real` | `sim/.runtime/real.json` |
 | Try everything without a machine or account | Via Terminal | `npm run sim` | `sim/.runtime/config.json` |
 
 **Both Mac launchers can make the real machine move.** For a first look, choose `npm run sim` and open [the test dashboard](http://127.0.0.1:8091/). Only the fully virtual environment creates a fresh test configuration on every start.
