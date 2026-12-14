@@ -31,22 +31,22 @@ if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0
 fi
 
 print ''
-msg 'Test environment with a real OSSM' 'Testomgeving met echte OSSM'
+msg 'OSSM Tip Control · Test with real OSSM' 'OSSM Tip Control · Testen met echte OSSM'
 msg 'Test dashboard: http://127.0.0.1:8091/' 'Testdashboard: http://127.0.0.1:8091/'
-msg 'Control panel: http://127.0.0.1:4848/panel.html#token=sim' 'Bedieningspaneel: http://127.0.0.1:4848/panel.html#token=sim'
+msg 'Panel: http://127.0.0.1:4848/panel.html#token=sim' 'Paneel: http://127.0.0.1:4848/panel.html#token=sim'
 msg 'The machine can move when you use the depth test or START.' 'De machine kan bewegen wanneer je de dieptetest of START gebruikt.'
 msg 'Keep this window open. Press Ctrl+C to stop everything.' 'Laat dit venster open. Druk op Ctrl+C om alles te stoppen.'
 print ''
 
 if [[ ! -f sim/.runtime/real.json ]]; then
-  msg 'On the first start sim/.runtime/real.json is created.' 'Bij de eerste start wordt sim/.runtime/real.json aangemaakt.'
-  msg 'Fill in the OSSM access key and control code there and start again.' 'Vul daarin de OSSM-toegangssleutel en controlecode in en start opnieuw.'
+  msg 'First start: sim/.runtime/real.json is created.' 'Eerste start: sim/.runtime/real.json wordt aangemaakt.'
+  msg 'Enter your OSSM'\''s access key and control code in that file, then start again.' 'Vul in dat bestand de toegangssleutel en controlecode van je OSSM in en start opnieuw.'
   print ''
 fi
 
 node sim/start.js --real
 result=$?
 print ''
-msg 'The test environment has shut down.' 'De testomgeving is afgesloten.'
+msg 'The test environment has stopped.' 'De testomgeving is gestopt.'
 read "?$(msg 'Press Enter to close this window.' 'Druk op Enter om dit venster te sluiten.')"
 exit $result

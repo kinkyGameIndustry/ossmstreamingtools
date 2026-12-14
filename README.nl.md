@@ -3,7 +3,7 @@
 [English](README.md) · **Nederlands**
 
 > [!IMPORTANT]
-> **Alleen bedoeld voor mijn eigen fork van de OSSM-firmware.** Deze app werkt uitsluitend samen met [kinkyGameIndustry/ossm](https://github.com/kinkyGameIndustry/ossm), mijn fork van [ossm-rs/ossm](https://github.com/ossm-rs/ossm), met de WebSocket-bediening uit die fork (branch `feat/websocket-telemetry`). Met de officiële ossm-rs-firmware, de originele OSSM-firmware of andere forks werkt hij niet. Dit is geen officieel OSSM-project en er wordt geen ondersteuning gegeven voor andere opstellingen. Gebruik op eigen risico.
+> **Alleen bedoeld voor mijn eigen fork van de OSSM-firmware.** Deze app werkt uitsluitend samen met [kinkyGameIndustry/ossm](https://github.com/kinkyGameIndustry/ossm), mijn fork van [ossm-rs/ossm](https://github.com/ossm-rs/ossm), met de WebSocket-bediening die alleen in die fork zit: release [v2.0.0](https://github.com/kinkyGameIndustry/ossm/releases/tag/v2.0.0) of nieuwer, gebouwd vanuit de branch [`feat/websocket-telemetry`](https://github.com/kinkyGameIndustry/ossm/tree/feat/websocket-telemetry). Die firmware staat niet op de `main`-branch van de fork; daar staat alleen de beschrijving. Met de officiële ossm-rs-firmware, de originele OSSM-firmware of andere forks werkt hij niet. Dit is geen officieel OSSM-project en er wordt geen ondersteuning gegeven voor andere opstellingen. Gebruik op eigen risico.
 
 Met OSSM Tip Control koppel je tips aan bewegingen van je OSSM. Je beheert de wachtrij en comfortgrenzen in het paneel, toont een overlay in OBS en kunt één kijker tijdelijk de bediening geven.
 
@@ -13,8 +13,8 @@ Installeer **Node.js 22 of nieuwer**. Dubbelklik op macOS op de juiste starter o
 
 | Wat wil je doen? | Starter op macOS | Terminal | Instellingen |
 |---|---|---|---|
-| Live met je echte OSSM en Chaturbate | **Start OSSM Live.command** | `npm start` | `config.json` |
-| Je echte OSSM met testtips bedienen | **Start echte OSSM.command** | `npm run sim -- --real` | `sim/.runtime/real.json` |
+| Live met je echte OSSM en Chaturbate | **Start Live.command** | `npm start` | `config.json` |
+| Je echte OSSM met testtips bedienen | **Start Test with Real OSSM.command** | `npm run sim -- --real` | `sim/.runtime/real.json` |
 | Alles proberen zonder machine of account | Via Terminal | `npm run sim` | `sim/.runtime/config.json` |
 
 **Beide Mac-starters kunnen de echte machine laten bewegen.** Kies voor een eerste kennismaking `npm run sim` en open [het testdashboard](http://127.0.0.1:8091/). Alleen de volledig virtuele omgeving maakt bij elke start een nieuwe testconfiguratie.
@@ -34,7 +34,7 @@ De app is tweetalig: **Engels** (standaard) en **Nederlands**.
 
 ## Echte OSSM koppelen
 
-1. Gebruik firmware uit [mijn fork](https://github.com/kinkyGameIndustry/ossm) met WebSocket-bediening en verbind de OSSM met hetzelfde lokale netwerk als je computer. Zie [firmware en wifi](#firmware-en-wifi).
+1. Flash [firmware v2.0.0](https://github.com/kinkyGameIndustry/ossm/releases/tag/v2.0.0) of nieuwer uit mijn fork (WebSocket-bediening) en verbind de OSSM met hetzelfde lokale netwerk als je computer. Zie [firmware en wifi](#firmware-en-wifi).
 2. Start de gewenste omgeving één keer om het bestand uit de tabel aan te maken. Sluit af met **Ctrl+C** voordat je het bestand bewerkt.
 3. Vul in het bestaande blok `ossm` de waarden van je eigen machine in. Bewaar de aanhalingstekens, ook bij een code die met nul begint.
 4. Start dezelfde omgeving opnieuw. Open de volledige **Panel**-link uit de terminal. Controleer of de app verbinding én de bediening heeft.
@@ -203,7 +203,7 @@ De beschikbare patronen komen van de verbonden firmware. Controleer na een firmw
 
 ## Firmware en wifi
 
-De fysieke koppeling vereist de firmware uit mijn fork [kinkyGameIndustry/ossm](https://github.com/kinkyGameIndustry/ossm) met de `websocket`-feature (`OSSM_WEBSOCKET=1`). Deze feature zit niet in de officiële ossm-rs-firmware. Zie [WebSocket-telemetrie in de firmwarebron](https://github.com/kinkyGameIndustry/ossm/tree/feat/websocket-telemetry) voor de oorspronkelijke implementatie.
+De fysieke koppeling vereist de firmware uit mijn fork [kinkyGameIndustry/ossm](https://github.com/kinkyGameIndustry/ossm) met de `websocket`-feature (`OSSM_WEBSOCKET=1`). Deze feature zit niet in de officiële ossm-rs-firmware. Gebruik de [release v2.0.0](https://github.com/kinkyGameIndustry/ossm/releases/tag/v2.0.0) (flashen met de Espressif Web Flasher, zoals daar beschreven) of bouw de branch [`feat/websocket-telemetry`](https://github.com/kinkyGameIndustry/ossm/tree/feat/websocket-telemetry), met de broncode en de protocolbeschrijving. De `main`-branch van de fork bevat deze firmware niet.
 
 De lokale Improv-build op commit `422b2fb` ondersteunt wifi-instelling via **Improv via BLE** in onder meer Home Assistant. Dat kan bij stilstand wanneer Bluetooth beschikbaar is, bijvoorbeeld zonder werkende thuiswifi. Na een geslaagde verbinding en zodra de motor uit staat, herstart deze build zonder Bluetooth. Gebruik daarna de nieuwe controlecode in het paneel.
 
@@ -238,7 +238,7 @@ npm run sim -- --js           # zonder WebAssembly: een eenvoudig JavaScript-mod
 
 Alleen de virtuele machine begint met controlecode `123456`. Na **Herstart machine** staat de nieuwe code op de machinepagina. Vul die in het paneel in. Zonder gebouwde WebAssembly kiest `npm run sim` automatisch het eenvoudigere JavaScript-model.
 
-Firmware-bron: `kinkyGameIndustry/ossm`, branch `feat/websocket-telemetry`. Een andere kies je met
+Firmware-bron: `kinkyGameIndustry/ossm`, branch `feat/websocket-telemetry` (niet `main`). Een andere branch of tag, zoals `v2.0.0`, kies je met
 `docker build --build-arg FIRMWARE_REF=...` (zie `sim/Dockerfile`).
 Met je eigen lokale firmware-checkout naast dit project (`../ossm-nextgen/ossm-new`): `npm run sim:build:nextgen`. Haal eerst grote `target`-mappen weg of kopieer de bron zonder `target`; die worden anders mee naar Docker gestuurd.
 
