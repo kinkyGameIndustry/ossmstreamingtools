@@ -1,11 +1,12 @@
 // The settings the streamer can change in the panel (settings.html), with
 // validation. Everything is clamped to safe ranges here, whatever the page sends.
 //
-// Not configurable, on purpose (see README "Veiligheid"): starting on hold,
+// Not configurable, on purpose (see README "Safety"): starting on hold,
 // holding after a lost connection or a fault, and never resuming by itself
 // after the performer's own pause or stop.
 
 import { DEFAULT_REMOTE } from './engine/remote-control.js';
+import { LANGUAGES, DEFAULT_LANGUAGE, t } from './i18n.js';
 
 export { DEFAULT_REMOTE };
 
@@ -25,7 +26,7 @@ export const DEFAULT_OVERLAY = {
   side: 'left', // 'left' | 'right'
   showMenu: false, // tip menu with amounts (off when multistreaming: every site sees the same overlay)
   showTips: true,
-  showNames: true, // tipper names in the overlay (else "iemand")
+  showNames: true, // tipper names in the overlay (else "someone")
   showStroke: true,
   scale: 1,
 };
@@ -43,6 +44,7 @@ const round3 = (n) => Math.round(n * 1000) / 1000;
 /** The part of the configuration shown in the settings page. */
 export function editableSettings(config) {
   return {
+    language: LANGUAGES[config.language] ? config.language : DEFAULT_LANGUAGE,
     limits: config.limits ?? {},
     behavior: { ...DEFAULT_BEHAVIOR, ...(config.behavior ?? {}) },
     idle: config.idle ?? null,
@@ -64,9 +66,9 @@ function controlItem(input, errors, where) {
     seconds: Math.round(clamp(input?.seconds, 10, 3600, 180)),
     mode: oneOf(input?.mode, ['queue', 'replace'], 'queue'),
   };
-  if (!out.name) errors.push(`${where}: naam ontbreekt`);
-  if (!out.min) errors.push(`${where}: minimum ontbreekt`);
-  if (out.max < out.min) errors.push(`${where}: maximum is kleiner dan minimum`);
+  if (!out.name) errors.push(t('{where}: name missing', { where }));
+  if (!out.min) errors.push(t('{where}: minimum missing', { where }));
+  if (out.max < out.min) errors.push(t('{where}: maximum is less than minimum', { where }));
   return out;
 }
 
@@ -80,19 +82,19 @@ function action(input, errors, where, { needsAmounts }) {
     sensation: round3(clamp(input?.sensation, -1, 1, 0)),
     seconds: Math.round(clamp(input?.seconds, 1, 3600, 30)),
   };
-  if (!out.name) errors.push(`${where}: naam ontbreekt`);
-  if (!out.pattern) errors.push(`${where}: patroon ontbreekt`);
+  if (!out.name) errors.push(t('{where}: name missing', { where }));
+  if (!out.pattern) errors.push(t('{where}: pattern missing', { where }));
   if (needsAmounts) {
     out.min = Math.round(clamp(input?.min, 1, 1_000_000, 0));
     out.max = Math.round(clamp(input?.max ?? input?.min, 1, 1_000_000, out.min));
     out.mode = oneOf(input?.mode, MODES, 'queue');
-    if (!out.min) errors.push(`${where}: minimum ontbreekt`);
-    if (out.max < out.min) errors.push(`${where}: maximum is kleiner dan minimum`);
+    if (!out.min) errors.push(t('{where}: minimum missing', { where }));
+    if (out.max < out.min) errors.push(t('{where}: maximum is less than minimum', { where }));
   }
   return out;
 }
 
-/** Validate settings from the page. Returns { settings, errors }. */
+/** Validate settings from the page. Returns { settings, errors } (errors in the server language). */
 export function validateSettings(input) {
   const errors = [];
   const l = input?.limits ?? {};
@@ -106,7 +108,7 @@ export function validateSettings(input) {
     strokeRampPerSecond: round3(clamp(l.strokeRampPerSecond, 0.02, 1, 0.1)),
     manualAcceleration: round3(clamp(l.manualAcceleration, 0.01, 1, 0.1)),
   };
-  if (limits.minDepth >= limits.maxDepth) errors.push('Comfort: minimale diepte moet kleiner zijn dan maximale diepte');
+  if (limits.minDepth >= limits.maxDepth) errors.push(t('Comfort: minimum depth must be less than maximum depth'));
 
   const b = input?.behavior ?? {};
   const behavior = {
@@ -116,23 +118,24 @@ export function validateSettings(input) {
     tipsDuringHold: oneOf(b.tipsDuringHold, ['queue', 'count-only'], DEFAULT_BEHAVIOR.tipsDuringHold),
   };
 
-  const idle = input?.idle ? action({ name: 'Rustpatroon', ...input.idle }, errors, 'Rustpatroon', { needsAmounts: false }) : null;
-  if (behavior.whenIdle === 'idle-pattern' && !idle) errors.push('Rustpatroon gekozen, maar niet ingesteld');
+  const idle = input?.idle ? action({ name: t('Idle pattern'), ...input.idle }, errors, t('Idle pattern'), { needsAmounts: false }) : null;
+  if (behavior.whenIdle === 'idle-pattern' && !idle) errors.push(t('Idle pattern chosen, but not set up'));
 
   const tipMenu = (Array.isArray(input?.tipMenu) ? input.tipMenu : []).slice(0, 50)
     .map((item, i) => (item?.type === 'control'
-      ? controlItem(item, errors, `Tipmenu regel ${i + 1}`)
-      : { type: 'action', ...action(item, errors, `Tipmenu regel ${i + 1}`, { needsAmounts: true }) }));
+      ? controlItem(item, errors, t('Tip menu line {n}', { n: i + 1 }))
+      : { type: 'action', ...action(item, errors, t('Tip menu line {n}', { n: i + 1 }), { needsAmounts: true }) }));
   const sorted = [...tipMenu].sort((a, b) => a.min - b.min);
   for (let i = 1; i < sorted.length; i++) {
-    if (sorted[i].min <= sorted[i - 1].max) errors.push(`Tipmenu: "${sorted[i - 1].name}" en "${sorted[i].name}" overlappen`);
+    if (sorted[i].min <= sorted[i - 1].max) errors.push(t('Tip menu: "{a}" and "{b}" overlap', { a: sorted[i - 1].name, b: sorted[i].name }));
   }
 
   const goals = (Array.isArray(input?.goals) ? input.goals : []).slice(0, 20).map((goal, i) => {
     const out = { name: text(goal?.name, 60), tokens: Math.round(clamp(goal?.tokens, 1, 10_000_000, 0)) };
-    if (!out.name) errors.push(`Goal ${i + 1}: naam ontbreekt`);
-    if (!out.tokens) errors.push(`Goal ${i + 1}: tokens ontbreken`);
-    if (goal?.action?.pattern) out.action = action({ name: goal.action.name || `Goal: ${out.name}`, ...goal.action }, errors, `Goal ${i + 1} beloning`, { needsAmounts: false });
+    const where = t('Goal {n}', { n: i + 1 });
+    if (!out.name) errors.push(t('{where}: name missing', { where }));
+    if (!out.tokens) errors.push(t('{where}: tokens missing', { where }));
+    if (goal?.action?.pattern) out.action = action({ name: goal.action.name || `Goal: ${out.name}`, ...goal.action }, errors, t('Goal {n} reward', { n: i + 1 }), { needsAmounts: false });
     return out;
   });
 
@@ -178,6 +181,6 @@ export function validateSettings(input) {
 
   return {
     errors,
-    settings: { limits, behavior, idle, tipMenu, goals, sites, maxQueue: Math.round(clamp(input?.maxQueue, 1, 200, 25)), overlay, remoteControl },
+    settings: { language: oneOf(input?.language, Object.keys(LANGUAGES), DEFAULT_LANGUAGE), limits, behavior, idle, tipMenu, goals, sites, maxQueue: Math.round(clamp(input?.maxQueue, 1, 200, 25)), overlay, remoteControl },
   };
 }

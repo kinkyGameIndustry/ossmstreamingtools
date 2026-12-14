@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { TipEngine } from '../src/engine/engine.js';
 import { normalizeName } from '../src/ossm/link.js';
 import { validateSettings } from '../src/settings.js';
+import { setServerLang } from '../src/i18n.js';
 
 const PATTERNS = ['Simple Stroke', 'Teasing Pounding', 'Deeper'];
 
@@ -67,8 +68,8 @@ test('confirmed start keeps a valid calibration and waits for an explicit stop t
   engine.stop();
   // Status can still describe the calibrated motor until the firmware acknowledges STOP.
   machine.info.state.engine = 'paused';
-  assert.match(engine.start(), /uitgeschakeld/);
-  assert.match(engine.resume(), /uitgeschakeld/);
+  assert.match(engine.start(), /switched off/);
+  assert.match(engine.resume(), /switched off/);
   machine.info.state.engine = 'idle';
   Object.assign(machine.info.status, { motor: 'disabled', homing: 'not_homed' });
   machine.patternIndex = () => 3;
@@ -299,7 +300,7 @@ test("'count-only': tips on hold count for the goals but do not queue", () => {
   engine.addTip({ site: 'test', tokens: 10, user: 'a' });
   assert.equal(engine.queue.length, 0);
   assert.equal(engine.totalPoints, 10);
-  assert.match(engine.recentTips[0].item, /niet uitgevoerd/);
+  assert.match(engine.recentTips[0].item, /not run/);
 });
 
 test("legacy 'stop' when idle pauses without disabling the motor", () => {
@@ -359,8 +360,25 @@ test('settings are validated and clamped', () => {
   assert.equal(settings.behavior.whenIdle, 'pause');
   assert.equal(settings.behavior.onRemotePause, 'follow');
   assert.equal(settings.tipMenu[0].speed, 1);
-  assert.ok(errors.some((e) => /overlappen/.test(e)));
-  assert.ok(errors.some((e) => /diepte/.test(e)));
+  assert.ok(errors.some((e) => /overlap/.test(e)));
+  assert.ok(errors.some((e) => /depth/.test(e)));
+});
+
+test('server messages are English by default and Dutch with the nl language setting', () => {
+  const { engine } = setup();
+  assert.equal(engine.snapshot().hold.text, 'Not started yet');
+  assert.equal(engine.snapshot().language, 'en');
+  try {
+    setServerLang('nl');
+    const snapshot = engine.snapshot();
+    assert.equal(snapshot.language, 'nl');
+    assert.equal(snapshot.hold.text, 'Nog niet gestart');
+    assert.equal(snapshot.hold.reason, 'not-started', 'the reason stays a fixed id');
+    assert.match(validateSettings({ limits: { maxDepth: 0.5, minDepth: 0.7 } }).errors[0], /minimale diepte/);
+  } finally {
+    setServerLang('en');
+  }
+  assert.equal(engine.snapshot().hold.text, 'Not started yet');
 });
 
 // ---- Control by a tipper ----------------------------------------------------
@@ -425,7 +443,7 @@ test('sliders: the viewer sets the speed, capped by the remote maximum and the c
 
 test('a pattern that is not allowed is refused', () => {
   const { engine, grant } = controlSetup({ approval: 'auto', patterns: ['Simple Stroke'] });
-  assert.match(engine.remote.input(grant, { pattern: 'Deeper' }), /niet toegestaan/);
+  assert.match(engine.remote.input(grant, { pattern: 'Deeper' }), /not allowed/);
 });
 
 test("the viewer's time only runs while they are connected, and a no-show ends the turn", () => {

@@ -17,6 +17,7 @@ import { startHttpServer } from './server/http.js';
 import { createTunnel } from './remote/tunnel.js';
 import { startRemoteServer } from './remote/server.js';
 import { editableSettings, validateSettings } from './settings.js';
+import { setServerLang, normalizeLang, t } from './i18n.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TICK_MS = 100;
@@ -25,10 +26,12 @@ async function loadConfig(path) {
   const exists = await access(path).then(() => true, () => false);
   if (!exists) {
     await copyFile(join(ROOT, 'config.example.json'), path);
-    console.log(`Nieuwe configuratie aangemaakt: ${path}`);
+    console.log(t('New configuration created: {path}', { path }));
   }
   const config = JSON.parse(await readFile(path, 'utf8'));
   config.server ??= {};
+  // Set the language early, so the messages below follow it
+  setServerLang(config.language);
   if (!config.server.token) {
     config.server.token = randomBytes(18).toString('base64url');
     await writeFile(path, `${JSON.stringify(config, null, 2)}\n`);
@@ -54,7 +57,7 @@ async function main() {
   if (process.env.OSSM_MOTION_LOG) {
     const out = createWriteStream(process.env.OSSM_MOTION_LOG, { flags: 'a' });
     link.on('motion', (m) => out.write(`${JSON.stringify({ at: Date.now(), ...m })}\n`));
-    log('warn', `recording motion samples to ${process.env.OSSM_MOTION_LOG}`);
+    log('warn', t('recording motion samples to {file}', { file: process.env.OSSM_MOTION_LOG }));
   }
 
   link.on('log', log);
@@ -70,7 +73,7 @@ async function main() {
     source.on('log', log);
     source.on('tip', (tip) => {
       const result = engine.addTip(tip);
-      if (result.accepted) log('info', `tip ${tip.site} ${tip.user ?? 'anoniem'} ${tip.tokens} -> ${result.item?.name ?? '(geen actie)'}`);
+      if (result.accepted) log('info', `tip ${tip.site} ${tip.user ?? t('anonymous')} ${tip.tokens} -> ${result.item?.name ?? t('(no action)')}`);
     });
   }
 
@@ -93,6 +96,13 @@ async function main() {
     log,
   });
 
+  // Write atomically, so a crash never leaves a half-written configuration
+  const writeConfig = async () => {
+    const tmp = `${configPath}.tmp`;
+    await writeFile(tmp, `${JSON.stringify(config, null, 2)}\n`);
+    await rename(tmp, configPath);
+  };
+
   const tunnel = createTunnel(viewerServer, engine);
   startHttpServer({
     tunnel,
@@ -105,7 +115,7 @@ async function main() {
     onTip: (body) => {
       // Test tips from the panel, and later the browser extension for other sites
       const tokens = Number(body?.tokens);
-      if (!Number.isFinite(tokens) || tokens <= 0) return 'tokens ontbreekt';
+      if (!Number.isFinite(tokens) || tokens <= 0) return 'tokens missing';
       engine.addTip({
         site: body.site ?? 'test',
         id: body.id,
@@ -126,17 +136,24 @@ async function main() {
       const { settings, errors } = validateSettings(body);
       if (errors.length) return { errors };
       Object.assign(config, settings);
-      // Write atomically, so a crash never leaves a half-written configuration
-      const tmp = `${configPath}.tmp`;
-      await writeFile(tmp, `${JSON.stringify(config, null, 2)}\n`);
-      await rename(tmp, configPath);
+      setServerLang(config.language);
+      await writeConfig();
       engine.configure(config);
       engine.emit('change');
-      log('info', 'instellingen opgeslagen');
+      log('info', t('settings saved'));
       return { errors: [], settings: editableSettings(config) };
     },
+    onLanguage: (language) => {
+      const lang = normalizeLang(language);
+      if (!lang) return 'unknown language';
+      config.language = lang;
+      setServerLang(lang);
+      writeConfig().catch((error) => log('error', error.message));
+      engine.emit('change');
+      return null;
+    },
     onCode: (code) => {
-      if (!/^\d{6}$/.test(String(code ?? ''))) return 'controlecode is 6 cijfers';
+      if (!/^\d{6}$/.test(String(code ?? ''))) return 'the control code is 6 digits';
       link.setCode(code);
       return null;
     },
@@ -153,7 +170,7 @@ async function main() {
 
   const shutdown = () => {
     // Stop the machine on the way out; the firmware would also stop within 2 s
-    log('info', 'afsluiten: machine stoppen');
+    log('info', t('shutting down: stopping the machine'));
     link.stopMachine();
     tunnel.stop();
     setTimeout(() => process.exit(0), 200);

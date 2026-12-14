@@ -51,7 +51,7 @@ test('missing binary, retry and unexpected tunnel exit', () => {
   const { tunnel, remote, children } = setup();
   tunnel.start();
   children[0].emit('error', { code: 'ENOENT' });
-  assert.match(tunnel.status().message, /Installeer/);
+  assert.match(tunnel.status().message, /Install cloudflared/);
   tunnel.start();
   children[0].emit('exit');
   children[1].stdout.emit('data', 'https://example.trycloudflare.com\n');
@@ -61,7 +61,7 @@ test('missing binary, retry and unexpected tunnel exit', () => {
   children[1].emit('exit');
   assert.equal(grant.status, 'revoked');
   assert.equal(tunnel.status().running, false);
-  assert.match(tunnel.status().message, /verbroken/);
+  assert.match(tunnel.status().message, /disconnected/);
 });
 
 test('an open viewer session prevents switching origins even outside the last 12 tips', () => {
@@ -70,6 +70,6 @@ test('an open viewer session prevents switching origins even outside the last 12
   remote.approve(grant.id);
   remote.claim(grant);
   for (let i = 0; i < 13; i++) remote.create({}, {});
-  assert.match(tunnel.start(), /geopende/);
+  assert.match(tunnel.start(), /open viewer turn/);
   assert.equal(children.length, 0);
 });

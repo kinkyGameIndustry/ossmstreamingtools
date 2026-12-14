@@ -18,22 +18,23 @@ const traces = {
   "Torque": "0,24 2,24 4,21 6,17 8,13 10,11 12,11 14,12 16,16 18,19 20,24 22,27 24,29 26,29 28,27 30,23 32,20 34,15 36,12 38,11 40,11 42,13 44,17 46,21 48,25 50,28 52,29 54,28 56,26 58,23 60,18 62,14 64,11 66,11 68,11 70,14 72,18 74,22 76,26 78,28 80,29 82,28 84,25 86,21 88,17 90,13 92,11 94,11 96,12 98,15 100,19 102,23 104,27 106,28 108,29 110,28 112,24 114,20 116,16 118,12",
 };
 
+// English descriptions; the pages translate them (Dutch in public/i18n/nl-patterns.js).
 const examples = {
-  "Simple Stroke": "Gelijkmatig heen en terug. Elke slag is even lang.",
-  "Deeper": "Begint met korte slagen en gaat bij elke herhaling iets dieper.",
-  "Insist": "Blijft even diep gaan en trekt bij elke slag iets minder ver terug.",
-  "Half'n'Half": "Wisselt een hele slag af met een halve slag.",
-  "Hammerjack": "Korte bewegingen die stap voor stap terugschuiven.",
-  "Jackhammer": "Korte bewegingen die stap voor stap dieper gaan.",
-  "Humanize": "Elke slag verschilt een beetje in lengte en tempo.",
-  "Knot": "Vertraagt rond een overgangspunt en beweegt daarna verder.",
-  "Pull": "Beweegt vlot naar binnen en trekt in kleine stapjes terug.",
-  "Push": "Beweegt in kleine stapjes naar binnen en trekt vlot terug.",
-  "Robo Stroke": "Van vloeiend naar abrupt versnellen, afhankelijk van de sensatie.",
-  "Stop'n'Go": "Na een reeks slagen volgt een pauze. De vlakke lijn toont de rusttijd.",
-  "Stutter": "Beweegt in beide richtingen met kleine onderbrekingen.",
-  "Teasing Pounding": "Wisselt het tempo af. De sensatie bepaalt het snelheidsverschil.",
-  "Torque": "Het ritme van Simple Stroke. De sensatie verandert de kracht, die je niet in de grafiek ziet.",
+  "Simple Stroke": "Steady back and forth. Every stroke is the same length.",
+  "Deeper": "Starts with short strokes and goes a little deeper with each repetition.",
+  "Insist": "Stays equally deep and pulls back a little less with each stroke.",
+  "Half'n'Half": "Alternates a full stroke with a half stroke.",
+  "Hammerjack": "Short movements that move back step by step.",
+  "Jackhammer": "Short movements that go deeper step by step.",
+  "Humanize": "Each stroke differs a little in length and pace.",
+  "Knot": "Slows down around a transition point and then moves on.",
+  "Pull": "Moves in briskly and pulls back in small steps.",
+  "Push": "Moves in with small steps and pulls back briskly.",
+  "Robo Stroke": "Accelerates anywhere from smooth to abrupt, depending on the sensation.",
+  "Stop'n'Go": "A series of strokes is followed by a pause. The flat line shows the rest time.",
+  "Stutter": "Moves in both directions with small interruptions.",
+  "Teasing Pounding": "Alternates the pace. The sensation sets the difference in speed.",
+  "Torque": "The rhythm of Simple Stroke. The sensation changes the force, which the graph does not show.",
 };
 
 export function describePatterns(patterns = []) {

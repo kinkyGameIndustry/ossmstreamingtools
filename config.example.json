@@ -1,4 +1,5 @@
 {
+  "language": "en",
   "ossm": {
     "url": "ws://ossm.local/ws",
     "key": "",
@@ -17,7 +18,7 @@
   "idle": null,
   "tipMenu": [
     {
-      "name": "Zacht",
+      "name": "Gentle",
       "min": 10,
       "max": 24,
       "pattern": "Simple Stroke",
@@ -42,7 +43,7 @@
       "type": "action"
     },
     {
-      "name": "Dieper",
+      "name": "Deeper",
       "min": 50,
       "max": 99,
       "pattern": "Deeper",
@@ -66,7 +67,7 @@
       "type": "action"
     },
     {
-      "name": "Vol gas",
+      "name": "Full throttle",
       "min": 200,
       "max": 299,
       "pattern": "Simple Stroke",
@@ -79,7 +80,7 @@
     },
     {
       "type": "control",
-      "name": "Controle (3 min)",
+      "name": "Control (3 min)",
       "min": 300,
       "max": 100000,
       "seconds": 180,
@@ -88,7 +89,7 @@
   ],
   "goals": [
     {
-      "name": "Eerste goal",
+      "name": "First goal",
       "tokens": 500,
       "action": {
         "name": "Goal: Knot",
@@ -100,7 +101,7 @@
       }
     },
     {
-      "name": "Tweede goal",
+      "name": "Second goal",
       "tokens": 1000
     }
   ],

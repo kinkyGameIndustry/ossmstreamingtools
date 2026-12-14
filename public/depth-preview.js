@@ -1,8 +1,10 @@
 import { connect, post, token } from './client.js';
+import { t, getLang } from './i18n.js';
 
 const RENEW_MS = 350;
-const millimetres = new Intl.NumberFormat('nl-BE', { maximumFractionDigits: 1 });
-const percent = new Intl.NumberFormat('nl-BE', { style: 'percent', maximumFractionDigits: 1 });
+const locale = () => getLang() === 'nl' ? 'nl-BE' : 'en';
+const millimetres = { format: (n) => n.toLocaleString(locale(), { maximumFractionDigits: 1 }) };
+const percent = { format: (n) => n.toLocaleString(locale(), { style: 'percent', maximumFractionDigits: 1 }) };
 const clamp = (n) => Math.min(1, Math.max(0, n));
 
 export function setupDepthPreview(onChange) {
@@ -26,6 +28,14 @@ export function setupDepthPreview(onChange) {
   let renewing = null;
   let error = '';
 
+  const showLoading = () => {
+    for (const { button, name } of endpoints) button.textContent = `${t(name)} —`;
+    $('depth-target').textContent = t('Target —');
+    $('depth-position').textContent = t('OSSM position —');
+    $('depth-status').textContent = t('Loading machine data…');
+  };
+  showLoading();
+
   const selectedDepth = () => loaded ? selected.valueAsNumber : null;
   const canStart = () => machine?.connected && machine.inControl && !machine.fault
     && Boolean(machine.engine) && Number.isFinite(selectedDepth());
@@ -39,7 +49,7 @@ export function setupDepthPreview(onChange) {
       range.dataset.selected = String(active);
       range.setAttribute('aria-valuetext', value);
       button.setAttribute('aria-pressed', String(active));
-      button.textContent = `${name} ${value}`;
+      button.textContent = `${t(name)} ${value}`;
     }
     render();
   }
@@ -58,17 +68,17 @@ export function setupDepthPreview(onChange) {
     if (at !== null) actual.style.left = `${at * 100}%`;
 
     const targetMm = hasRange && depth !== null ? min + inDepthDirection(depth) * (max - min) : null;
-    $('depth-target').textContent = depth === null ? 'Doel —'
-      : `Doel ${percent.format(depth)}${targetMm === null ? '' : ` · ${millimetres.format(targetMm)} mm`}`;
-    $('depth-position').textContent = at === null ? 'Positie OSSM —'
-      : `Positie OSSM ${percent.format(at)} · ${millimetres.format(position)} mm`;
+    $('depth-target').textContent = depth === null ? t('Target —')
+      : `${t('Target')} ${percent.format(depth)}${targetMm === null ? '' : ` · ${millimetres.format(targetMm)} mm`}`;
+    $('depth-position').textContent = at === null ? t('OSSM position —')
+      : `${t('OSSM position')} ${percent.format(at)} · ${millimetres.format(position)} mm`;
 
     const firmwareTarget = $('depth-firmware-target');
     const firmwareTargetMm = motion?.targetMm;
     firmwareTarget.hidden = !id || preview?.stage !== 'moving' || !positionIsKnown
       || targetMm === null || !Number.isFinite(firmwareTargetMm) || Math.abs(targetMm - firmwareTargetMm) <= 0.5;
     if (!firmwareTarget.hidden) {
-      firmwareTarget.textContent = `Doel in firmware ${percent.format(depthAt(firmwareTargetMm))} · ${millimetres.format(firmwareTargetMm)} mm`;
+      firmwareTarget.textContent = `${t('Firmware target')} ${percent.format(depthAt(firmwareTargetMm))} · ${millimetres.format(firmwareTargetMm)} mm`;
     }
 
     const otherTab = preview && preview.id !== id;
@@ -78,17 +88,17 @@ export function setupDepthPreview(onChange) {
     const arrived = positionIsKnown && targetMm !== null && Math.abs(position - targetMm) <= 0.5
       && Math.abs(motion.velocityMmS ?? Infinity) < 0.5;
     const stage = {
-      pausing: 'De OSSM remt af en houdt zijn positie vast.',
-      prepared: 'De OSSM neemt de nieuwe doelpositie over.',
-      starting: 'De OSSM gebruikt de bestaande kalibratie.',
-      homing: 'De OSSM kalibreert.',
-      moving: arrived ? 'Doel bereikt volgens de OSSM-telemetrie.' : 'De OSSM beweegt naar het gekozen punt.',
+      pausing: 'The OSSM slows down and holds its position.',
+      prepared: 'The OSSM takes over the new target position.',
+      starting: 'The OSSM uses its existing calibration.',
+      homing: 'The OSSM is calibrating.',
+      moving: arrived ? 'Target reached according to the OSSM telemetry.' : 'The OSSM is moving to the chosen point.',
     }[preview?.stage];
-    const status = error || (id ? stage ?? 'Dieptetest starten…'
-      : otherTab ? 'De dieptetest staat aan in een ander venster.'
-      : !loaded ? 'Instellingen laden…'
-      : canStart() ? 'Dieptetest uit.'
-      : 'Verbind de OSSM en neem controle over om te testen.');
+    const status = t(error || (id ? stage ?? 'Starting depth test…'
+      : otherTab ? 'The depth test is on in another window.'
+      : !loaded ? 'Loading settings…'
+      : canStart() ? 'Depth test off.'
+      : 'Connect the OSSM and take control to test.'));
     if ($('depth-status').textContent !== status) $('depth-status').textContent = status;
   }
 
@@ -129,9 +139,9 @@ export function setupDepthPreview(onChange) {
         keepalive: true,
         signal: AbortSignal.timeout(2000),
       });
-      if (!response.ok) throw new Error('Uitschakelen kon niet worden bevestigd.');
+      if (!response.ok) throw new Error('Switching off could not be confirmed.');
     } catch {
-      error ||= 'Geen bevestiging van de OSSM. De dieptetest verloopt vanzelf.';
+      error ||= 'No confirmation from the OSSM. The depth test expires by itself.';
     } finally {
       busy = false;
       render();
@@ -179,6 +189,7 @@ export function setupDepthPreview(onChange) {
     };
   }
   addEventListener('pagehide', stop);
+  addEventListener('langchange', () => (loaded ? renderRange() : machine ? render() : showLoading()));
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
   connect({
     snapshot(snapshot) {

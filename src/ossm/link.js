@@ -7,6 +7,7 @@
 
 import { EventEmitter } from 'node:events';
 import { decodeKey, startSession } from './secure.js';
+import { t } from '../i18n.js';
 
 const PING_INTERVAL_MS = 500;
 // Without an answer to a control request after this long, ask again
@@ -42,7 +43,7 @@ export class OssmLink extends EventEmitter {
 
   start() {
     if (!this.key) {
-      this.emit('log', 'error', 'OSSM access key missing or not 43 base64url characters');
+      this.emit('log', 'error', t('OSSM access key missing or not 43 base64url characters'));
       return;
     }
     this.closed = false;
@@ -72,18 +73,18 @@ export class OssmLink extends EventEmitter {
     if (!this.session || this.info.inControl || !this.code) return;
     this.send({ type: 'auth', code: this.code });
     this.authTimer = setTimeout(() => {
-      this.emit('log', 'warn', 'no answer to the control request, asking again');
+      this.emit('log', 'warn', t('no answer to the control request, asking again'));
       this.requestControl();
     }, AUTH_RETRY_MS);
   }
 
   connect() {
-    this.emit('log', 'info', `connecting to ${this.url}`);
+    this.emit('log', 'info', t('connecting to {url}', { url: this.url }));
     let ws;
     try {
       ws = new WebSocket(this.url);
     } catch (error) {
-      this.emit('log', 'error', `cannot connect: ${error.message}`);
+      this.emit('log', 'error', t('cannot connect: {error}', { error: error.message }));
       this.scheduleReconnect();
       return;
     }
@@ -93,7 +94,7 @@ export class OssmLink extends EventEmitter {
     ws.addEventListener('message', (event) => this.onMessage(event.data));
     ws.addEventListener('close', (event) => {
       if (this.ws !== ws) return;
-      if (event.code === 4001) this.emit('log', 'error', 'machine rejected the access key');
+      if (event.code === 4001) this.emit('log', 'error', t('machine rejected the access key'));
       this.teardown();
       this.scheduleReconnect();
     });
@@ -145,13 +146,13 @@ export class OssmLink extends EventEmitter {
       }
       if (message.type !== 'handshake') return;
       if (message.ok === false) {
-        this.emit('log', 'error', 'handshake rejected (wrong access key?)');
+        this.emit('log', 'error', t('handshake rejected (wrong access key?)'));
         return;
       }
       try {
         this.session = startSession(this.key, message);
       } catch (error) {
-        this.emit('log', 'error', `handshake failed: ${error.message}`);
+        this.emit('log', 'error', t('handshake failed: {error}', { error: error.message }));
         this.ws?.close();
         return;
       }
@@ -162,7 +163,7 @@ export class OssmLink extends EventEmitter {
     if (!this.session) return;
     const text = this.session.decrypt(new Uint8Array(data));
     if (text === null) {
-      this.emit('log', 'error', 'message did not decrypt (wrong access key?), disconnecting');
+      this.emit('log', 'error', t('message did not decrypt (wrong access key?), disconnecting'));
       this.ws?.close();
       return;
     }
@@ -184,10 +185,10 @@ export class OssmLink extends EventEmitter {
         this.patternsByName = new Map(
           (message.patterns ?? []).map((p) => [normalizeName(p.name), p.idx]),
         );
-        this.emit('log', 'info', `connected, ${message.patterns?.length ?? 0} patterns`);
+        this.emit('log', 'info', t('connected, {count} patterns', { count: message.patterns?.length ?? 0 }));
         this.emit('connected', message);
         if (this.code) this.requestControl();
-        else this.emit('log', 'warn', 'no control code set: watching only');
+        else this.emit('log', 'warn', t('no control code set: watching only'));
         break;
       case 'auth':
         clearTimeout(this.authTimer);
@@ -196,15 +197,15 @@ export class OssmLink extends EventEmitter {
           this.info.authError = null;
           clearInterval(this.pingTimer);
           this.pingTimer = setInterval(() => this.send({ type: 'ping' }), PING_INTERVAL_MS);
-          this.emit('log', 'info', 'in control');
+          this.emit('log', 'info', t('in control'));
           this.emit('control', true);
         } else {
           this.info.authError = message.reason ?? 'unknown';
-          this.emit('log', 'error', `control refused: ${this.info.authError}`);
+          this.emit('log', 'error', t('control refused: {reason}', { reason: this.info.authError }));
         }
         break;
       case 'control':
-        if (message.state === 'lost') this.controlLost('control lost, machine stopped');
+        if (message.state === 'lost') this.controlLost(t('control lost, machine stopped'));
         break;
       case 'state':
         this.info.state = message;
@@ -215,7 +216,7 @@ export class OssmLink extends EventEmitter {
         // The 'lost' message itself can get lost (e.g. the network froze for
         // longer than the heartbeat but the connection stayed up)
         if (this.info.inControl && message.control !== 'you') {
-          this.controlLost('machine no longer lists us in control, machine stopped');
+          this.controlLost(t('machine no longer lists us in control, machine stopped'));
         }
         this.emit('status', message);
         break;
@@ -224,7 +225,7 @@ export class OssmLink extends EventEmitter {
         this.emit('motion', message);
         return; // 100 Hz: no 'change'
       case 'error':
-        this.emit('log', 'warn', `machine: ${message.message}`);
+        this.emit('log', 'warn', t('machine: {message}', { message: message.message }));
         break;
       default:
         return;

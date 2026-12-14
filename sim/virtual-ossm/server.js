@@ -18,6 +18,8 @@ import { Worker } from 'node:worker_threads';
 import { decodeKey } from '../../src/ossm/secure.js';
 import { acceptUpgrade } from '../lib/ws-server.js';
 import { serverHello, verify } from '../lib/secure-server.js';
+import { serveI18n } from '../lib/i18n-files.js';
+import { t } from '../../public/i18n.js';
 
 const PORT = Number(process.env.PORT ?? 8090);
 const HOST = process.env.HOST ?? '127.0.0.1';
@@ -69,13 +71,14 @@ function bootMachine() {
       machine.commit = m.commit;
       machine.patterns = m.patterns;
       machine.manual = m.manual === true;
-      log('info', `machine started (${m.engine}${m.commit ? `, firmware ${m.commit.slice(0, 8)}` : ''}), control code ${machine.code}`);
+      log('info', m.commit ? 'machine started ({engine}, firmware {commit}), control code {code}' : 'machine started ({engine}), control code {code}',
+        { engine: m.engine, commit: m.commit?.slice(0, 8), code: machine.code });
     } else if (m.type === 'tick') {
       machine.latest = m;
       for (const s of m.samples) onSample(s);
-    } else if (m.type === 'log') log(m.level, m.message);
+    } else if (m.type === 'log') log(m.level, m.message, m.params);
   });
-  worker.on('error', (e) => log('error', `machine crashed: ${e.message}`));
+  worker.on('error', (e) => log('error', 'machine crashed: {error}', { error: e.message }));
 }
 
 const command = (cmd, value) => machine.worker?.postMessage({ cmd, value });
@@ -126,12 +129,13 @@ function send(session, message) {
   later(() => session.ws.sendBinary(sealed));
 }
 
-function releaseControl(session, reason) {
+// `why` is the log text, e.g. 'controlling client {id} disconnected, machine stopped'
+function releaseControl(session, why) {
   if (controller !== session) return;
   controller = null;
   session.controlling = false;
   command('stop');
-  log('warn', `controlling client ${session.id} ${reason}, machine stopped`);
+  log('warn', why, { id: session.id });
 }
 
 function onUpgrade(req, socket) {
@@ -161,7 +165,7 @@ function onUpgrade(req, socket) {
     clearTimeout(handshakeTimer);
     const crypto = verify(KEY, hello.salt, text);
     if (!crypto) {
-      log('warn', `client ${session.id} does not know the access key`);
+      log('warn', 'client {id} does not know the access key', { id: session.id });
       await new Promise((r) => setTimeout(r, 1000));
       ws.sendText('{"type":"handshake","ok":false}');
       ws.close(4001);
@@ -170,7 +174,7 @@ function onUpgrade(req, socket) {
     session.crypto = crypto;
     sessions.add(session);
     send(session, helloMessage());
-    log('info', `client ${session.id} connected (${session.address})`);
+    log('info', 'client {id} connected ({address})', { id: session.id, address: session.address });
   });
 
   ws.on('binary', (bytes) => {
@@ -187,8 +191,8 @@ function onUpgrade(req, socket) {
   ws.on('close', () => {
     clearTimeout(handshakeTimer);
     if (!sessions.delete(session)) return;
-    releaseControl(session, 'disconnected');
-    log('info', `client ${session.id} disconnected`);
+    releaseControl(session, 'controlling client {id} disconnected, machine stopped');
+    log('info', 'client {id} disconnected', { id: session.id });
   });
 }
 
@@ -220,13 +224,13 @@ async function handleMessage(session, text) {
         if (!controller || controller === session) {
           controller = session;
           session.controlling = true;
-          log('info', `client ${session.id} controls the machine`);
+          log('info', 'client {id} controls the machine', { id: session.id });
           return send(session, { type: 'auth', ok: true });
         }
         return send(session, { type: 'auth', ok: false, reason: 'busy' });
       }
       session.failures += 1;
-      log('warn', `wrong control code from client ${session.id}`);
+      log('warn', 'wrong control code from client {id}', { id: session.id });
       await new Promise((r) => setTimeout(r, 1000));
       send(session, { type: 'auth', ok: false, reason: 'code' });
       if (session.failures >= MAX_CODE_FAILURES) session.ws.close(1008);
@@ -274,7 +278,7 @@ setInterval(() => {
   for (const session of sessions) {
     // Also while the network is frozen: the machine keeps checking (the message waits)
     if (session.controlling && Date.now() - session.lastMessage > HEARTBEAT_TIMEOUT_MS) {
-      releaseControl(session, 'went quiet');
+      releaseControl(session, 'controlling client {id} went quiet, machine stopped');
       send(session, { type: 'control', state: 'lost' });
     }
     if (!l) continue;
@@ -313,8 +317,11 @@ const admins = new Set();
 let lastAdminSample = 0;
 const logLines = [];
 
-function log(level, message) {
-  const entry = { level, message, at: Date.now() };
+// Log lines keep their English template and values, so the machine page can
+// show them in its own language: t(text, params).
+function log(level, text, params) {
+  const message = t(text, params, 'en');
+  const entry = { level, message, text, params, at: Date.now() };
   logLines.unshift(entry);
   logLines.length = Math.min(logLines.length, 100);
   console.log(`[virtual-ossm] ${level}: ${message}`);
@@ -360,13 +367,13 @@ const ADMIN_ACTIONS = {
   'wifi-drop': (b) => {
     network.downUntil = Date.now() + 1000 * Number(b?.seconds ?? 10);
     for (const s of [...sessions]) s.ws.kill();
-    log('warn', `WiFi down for ${b?.seconds ?? 10}s`);
+    log('warn', 'WiFi down for {seconds}s', { seconds: b?.seconds ?? 10 });
   },
   freeze: (b) => {
     network.frozenUntil = Date.now() + 1000 * Number(b?.seconds ?? 5);
-    log('warn', `network frozen for ${b?.seconds ?? 5}s (connections stay open, nothing gets through)`);
+    log('warn', 'network frozen for {seconds}s (connections stay open, nothing gets through)', { seconds: b?.seconds ?? 5 });
   },
-  latency: (b) => { network.latencyMs = Math.max(0, Math.min(2000, Number(b?.ms ?? 0))); log('info', `latency ${network.latencyMs} ms`); },
+  latency: (b) => { network.latencyMs = Math.max(0, Math.min(2000, Number(b?.ms ?? 0))); log('info', 'latency {ms} ms', { ms: network.latencyMs }); },
   fault: (b) => { command('fault', Number(b?.code ?? 1)); log('error', 'motor fault injected'); },
   restart: () => { restartMachine(); },
 };
@@ -380,6 +387,7 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
       return res.end(html);
     }
+    if (await serveI18n(url.pathname, res)) return;
     if (url.pathname === '/admin/events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', ...cors });
       res.write(`event: snapshot\ndata: ${JSON.stringify(adminSnapshot())}\n\n`);

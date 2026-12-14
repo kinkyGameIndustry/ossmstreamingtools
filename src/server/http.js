@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
 import { motionRange, orientDepth } from '../ossm/link.js';
+import { t } from '../i18n.js';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -20,7 +21,7 @@ const TYPES = {
 const MOTION_INTERVAL_MS = 33; // ~30 fps for the overlay's stroke bar
 const MAX_BODY = 64 * 1024;
 
-export function startHttpServer({ tunnel, host, port, token, publicDir, engine, link, onTip, onCode, getSettings, saveSettings }) {
+export function startHttpServer({ tunnel, host, port, token, publicDir, engine, link, onTip, onCode, onLanguage, getSettings, saveSettings }) {
   const clients = new Set();
   let lastMotion = null;
   let lastMotionSent = 0;
@@ -80,6 +81,7 @@ export function startHttpServer({ tunnel, host, port, token, publicDir, engine, 
     'control-refuse': (body) => engine.remote.refuse(body?.id),
     'control-revoke': (body) => engine.remote.revoke(body?.id),
     code: (body) => onCode(body?.code),
+    language: (body) => onLanguage(body?.language),
   };
 
   const server = createServer(async (req, res) => {
@@ -121,7 +123,8 @@ export function startHttpServer({ tunnel, host, port, token, publicDir, engine, 
         if (!action) return send(res, 404, { error: 'unknown action' });
         const body = await readBody(req);
         const error = action(body);
-        return send(res, error ? 409 : 200, error ? { error } : { ok: true });
+        // Actions return English error texts: the panel gets them in the server language
+        return send(res, error ? 409 : 200, error ? { error: t(error) } : { ok: true });
       }
 
       // Static files

@@ -15,6 +15,8 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
+import { t } from '../../public/i18n.js';
+import { serveI18n } from '../lib/i18n-files.js';
 
 const PORT = Number(process.env.PORT ?? 8091);
 const HOST = process.env.HOST ?? '127.0.0.1';
@@ -41,8 +43,10 @@ const state = {
 const waiting = new Set(); // pending long polls: { after, res, timer }
 const watchers = new Set(); // SSE for the viewer page
 
-function addLog(message) {
-  const entry = { message, at: Date.now() };
+// Log lines keep their English template and values, so the pages can show
+// them in their own language: t(text, params).
+function addLog(text, params) {
+  const entry = { message: t(text, params, 'en'), text, params, at: Date.now() };
   state.log.unshift(entry);
   state.log.length = Math.min(state.log.length, 100);
   broadcast('log', entry);
@@ -76,7 +80,7 @@ async function tip({ site = 'chaturbate', user, tokens, anonymous = false, messa
     state.events.push(event);
     if (state.events.length > KEEP_EVENTS) state.events.shift();
     flushWaiting();
-    addLog(`chaturbate: ${anonymous ? 'anoniem' : user} tipt ${tokens}`);
+    addLog(anonymous ? 'chaturbate: anonymous tips {tokens}' : 'chaturbate: {user} tips {tokens}', { user, tokens });
   } else {
     // Sites without an API: the browser extension posts to the app
     try {
@@ -86,9 +90,9 @@ async function tip({ site = 'chaturbate', user, tokens, anonymous = false, messa
         body: JSON.stringify({ site, id: randomUUID(), user: anonymous ? null : user, tokens, message }),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      addLog(`${site}: ${user} tipt ${tokens} (via extensie-route)`);
+      addLog('{site}: {user} tips {tokens} (via extension route)', { site, user, tokens });
     } catch (error) {
-      addLog(`${site}: tip niet afgeleverd bij de app (${error.message})`);
+      addLog('{site}: tip not delivered to the app ({error})', { site, error: error.message });
       return error.message;
     }
   }
@@ -113,7 +117,7 @@ function setBot(running, perMinute) {
     state.bot.timer = setTimeout(() => { randomTip(); schedule(); }, -Math.log(1 - Math.random()) * mean);
   };
   schedule();
-  addLog(running ? `tipbot aan (${state.bot.perMinute}/min)` : 'tipbot uit');
+  addLog(running ? 'tip bot on ({rate}/min)' : 'tip bot off', { rate: state.bot.perMinute });
   broadcast('status', status());
 }
 
@@ -204,7 +208,7 @@ const ACTIONS = {
   bot: (b) => { setBot(Boolean(b?.running), b?.perMinute); return null; },
   'site-down': (b) => {
     state.siteDown = Boolean(b?.down);
-    addLog(state.siteDown ? 'Events API uit (503)' : 'Events API weer aan');
+    addLog(state.siteDown ? 'Events API off (503)' : 'Events API back on');
     if (state.siteDown) for (const entry of [...waiting]) { clearTimeout(entry.timer); waiting.delete(entry); entry.res.writeHead(503); entry.res.end(); }
     broadcast('status', status());
     return null;
@@ -251,6 +255,7 @@ createServer(async (req, res) => {
       res.writeHead(error ? 502 : 200, { 'content-type': 'application/json' });
       return res.end(JSON.stringify(error ? { error } : { ok: true }));
     }
+    if (await serveI18n(url.pathname, res)) return;
     const page = PAGES[url.pathname];
     if (page) {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });

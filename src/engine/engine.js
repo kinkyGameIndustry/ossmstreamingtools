@@ -1,6 +1,6 @@
 // Tip engine: turns tips into machine actions, with the performer always in charge.
 //
-// Safety rules (see README "Veiligheid"):
+// Safety rules (see README "Safety"):
 // - The engine starts on hold. Only the performer's explicit Start/Resume releases it.
 // - Pause, Stop, a lost connection, a fault, or a pause/stop done on the machine
 //   itself (e.g. the M5 remote) put the engine on hold. Nothing resumes by itself.
@@ -12,18 +12,20 @@ import { EventEmitter } from 'node:events';
 import { DEFAULT_BEHAVIOR, DEFAULT_OVERLAY } from '../settings.js';
 import { RemoteControl } from './remote-control.js';
 import { motionRange, orientDepth } from '../ossm/link.js';
+import { getLang, t } from '../i18n.js';
 
+// English; translated for the panel in snapshot()
 export const HOLD_REASONS = {
-  'not-started': 'Nog niet gestart',
-  paused: 'Gepauzeerd door performer',
-  stopped: 'Gestopt door performer',
-  'link-lost': 'Verbinding met machine verloren',
-  'no-control': 'Geen controle over de machine',
-  'paused-on-machine': 'Gepauzeerd op de machine/remote',
-  'stopped-on-machine': 'Gestopt op de machine/remote',
-  fault: 'Storing op de machine',
-  'homing-failed': 'Homen is niet bevestigd',
-  'depth-preview': 'Tipbesturing gepauzeerd voor dieptetest',
+  'not-started': 'Not started yet',
+  paused: 'Paused by the performer',
+  stopped: 'Stopped by the performer',
+  'link-lost': 'Connection to the machine lost',
+  'no-control': 'No control over the machine',
+  'paused-on-machine': 'Paused on the machine/remote',
+  'stopped-on-machine': 'Stopped on the machine/remote',
+  fault: 'Machine fault',
+  'homing-failed': 'Homing was not confirmed',
+  'depth-preview': 'Tip control paused for the depth test',
 };
 
 const DEFAULT_LIMITS = {
@@ -155,7 +157,7 @@ export class TipEngine extends EventEmitter {
     const entry = {
       id: ++this.tipSequence,
       site,
-      user: tip.anonymous ? 'anoniem' : (tip.user || 'anoniem'),
+      user: tip.anonymous ? t('anonymous') : (tip.user || t('anonymous')),
       tokens,
       points,
       item: item?.name ?? null,
@@ -168,7 +170,7 @@ export class TipEngine extends EventEmitter {
     const runs = item && !(this.hold && this.behavior.tipsDuringHold === 'count-only');
     if (runs && item.type === 'control') this.remote.create(item, entry);
     else if (runs) this.enqueue(item, entry);
-    else if (item) entry.item = `${item.name} (niet uitgevoerd: pauze)`;
+    else if (item) entry.item = t('{item} (not run: paused)', { item: item.name });
     this.checkGoals();
     this.emit('tip', entry);
     this.emit('change');
@@ -193,7 +195,7 @@ export class TipEngine extends EventEmitter {
       return;
     }
     if (this.queue.length >= this.maxQueue) {
-      this.emit('log', 'warn', `wachtrij vol, ${item.name} van ${from.user} niet toegevoegd`);
+      this.emit('log', 'warn', t('queue full, {item} from {user} not added', { item: item.name, user: from.user }));
       return;
     }
     this.queue.push(action);
@@ -215,7 +217,7 @@ export class TipEngine extends EventEmitter {
       return;
     }
     if (this.queue.length >= this.maxQueue) {
-      this.emit('log', 'warn', `wachtrij vol, controle voor ${grant.user} niet toegevoegd`);
+      this.emit('log', 'warn', t('queue full, control for {user} not added', { user: grant.user }));
       this.remote.finish(grant, 'revoked');
       return;
     }
@@ -234,7 +236,7 @@ export class TipEngine extends EventEmitter {
       if (i >= this.goalsReached && this.totalPoints >= threshold) {
         this.goalsReached = i + 1;
         const goal = this.goals[i];
-        this.emit('log', 'info', `goal bereikt: ${goal.name}`);
+        this.emit('log', 'info', t('goal reached: {goal}', { goal: goal.name }));
         if (goal.action) this.enqueue({ id: `goal${i}`, mode: 'queue', ...goal.action, name: goal.action.name ?? goal.name }, { user: 'goal', site: 'goal' });
       }
     }
@@ -261,17 +263,18 @@ export class TipEngine extends EventEmitter {
     this.commanded.speed = 0;
   }
 
+  // Error texts are English; the panel's API (server/http.js) translates them
   controlError() {
     if (this.stopPending) {
-      if (!isMotorOff(this.machine.info)) return 'Wacht tot de motor is uitgeschakeld';
+      if (!isMotorOff(this.machine.info)) return 'Wait until the motor is switched off';
       this.stopPending = false;
     }
-    if (this.depthPreview) return 'Zet eerst de dieptetest uit';
-    if (this.startupHoming) return 'De OSSM is al bezig met homen';
+    if (this.depthPreview) return 'Turn off the depth test first';
+    if (this.startupHoming) return 'The OSSM is already homing';
     const info = this.machine.info;
-    if (!info.connected) return 'Geen verbinding met de machine';
-    if (!info.inControl) return 'Geen controle over de machine (controlecode?)';
-    if (info.status?.fault) return `Storing op de machine: ${info.status.fault}`;
+    if (!info.connected) return 'No connection to the machine';
+    if (!info.inControl) return 'No control over the machine (control code?)';
+    if (info.status?.fault) return t('Machine fault: {fault}', { fault: info.status.fault });
     return null;
   }
 
@@ -279,17 +282,17 @@ export class TipEngine extends EventEmitter {
   start() {
     const error = this.controlError();
     if (error) return error;
-    if (!this.hold) return 'De OSSM is al gestart';
+    if (!this.hold) return 'The OSSM has already started';
     const info = this.machine.info;
-    if (!info.state || !info.status) return 'Wacht op de status van de OSSM';
-    if (info.status.homing === 'failed') return 'De OSSM meldt een fout bij het homen';
+    if (!info.state || !info.status) return 'Waiting for the status of the OSSM';
+    if (info.status.homing === 'failed') return 'The OSSM reports a homing error';
     if (info.status.homing === 'homed' && info.status.motor !== 'disabled' && info.state.engine !== 'idle') {
       return this.resume();
     }
     const pattern = this.machine.patternIndex('None');
-    if (pattern === null) return 'Deze OSSM kan via het panel geen losse homing uitvoeren';
+    if (pattern === null) return 'This OSSM cannot home separately from the panel';
 
-    if (!isMotorOff(info) && !this.machine.stopMachine()) return 'De OSSM kon niet worden gestopt';
+    if (!isMotorOff(info) && !this.machine.stopMachine()) return 'The OSSM could not be stopped';
     this.parkedPattern = null;
     this.startupHoming = { pattern, sent: false, deadline: this.now() + STARTUP_HOMING_TIMEOUT_MS };
     this.emit('change');
@@ -337,54 +340,54 @@ export class TipEngine extends EventEmitter {
     this.resumeAfterPauseBy = waitingForPause ? this.now() + SETTLE_TIMEOUT_MS : 0;
     if (info.state?.engine === 'paused' && !this.autoPaused) this.resumeMachine();
     this.heldForPreview = false;
-    this.emit('log', 'info', 'gestart door performer');
+    this.emit('log', 'info', t('started by the performer'));
     this.emit('change');
     return null;
   }
 
   /** The settings tab owns a short lease. Renewals can move an existing test, never start one. */
   previewDepth({ action, id, depth } = {}) {
-    if (typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id)) return 'Ongeldige dieptetest';
+    if (typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id)) return 'Invalid depth test';
     const preview = this.depthPreview;
     if (action === 'off') {
       if (preview?.id === id) this.endDepthPreview();
       return null;
     }
     if ((action !== 'on' && action !== 'update') || !Number.isFinite(depth) || depth < 0 || depth > 1) {
-      return 'Diepte moet tussen 0 en 100% liggen';
+      return 'Depth must be between 0 and 100%';
     }
     if (preview && this.now() >= preview.expires) {
       this.endDepthPreview();
-      return 'De dieptetest is verlopen';
+      return 'The depth test has expired';
     }
     if (action === 'update') {
-      if (preview?.id !== id) return 'De dieptetest is gestopt';
+      if (preview?.id !== id) return 'The depth test has stopped';
       preview.depth = depth;
       preview.expires = this.now() + PREVIEW_LEASE_MS;
       preview.confirmed = true;
       return null;
     }
-    if (preview) return 'Er loopt al een dieptetest';
+    if (preview) return 'A depth test is already running';
     const unavailable = this.controlError();
     if (unavailable) return unavailable;
-    if (this.startupHoming) return 'Wacht tot de OSSM klaar is met homen';
+    if (this.startupHoming) return 'Wait until the OSSM has finished homing';
 
     const info = this.machine.info;
     const { connected, inControl, state, status, hello } = info;
-    if (!connected || !inControl || !state || !status) return 'De OSSM is nog niet klaar voor bediening';
-    if (status.fault || status.homing === 'failed') return 'Storing op de machine';
+    if (!connected || !inControl || !state || !status) return 'The OSSM is not ready for control yet';
+    if (status.fault || status.homing === 'failed') return 'Machine fault';
     const pattern = this.machine.patternIndex('Simple Stroke');
     if (pattern === null || !Number.isFinite(hello?.maxVelocity) || hello.maxVelocity <= 0 || !motionRange(info)) {
-      return 'Deze OSSM heeft de gegevens voor de dieptetest niet beschikbaar';
+      return 'This OSSM does not provide the data for the depth test';
     }
 
     // With the firmware's manual mode a calibrated machine just moves there
     const native = this.nativeManual() && status.homing === 'homed';
     const needsPause = !native && !isMotorOff(info) && !this.canReusePreviewHoming(info);
     if (needsPause && !['paused', 'playing'].includes(state.engine)) {
-      return 'Wacht tot de machine klaar is voor de dieptetest';
+      return 'Wait until the machine is ready for the depth test';
     }
-    if (needsPause && !this.machine.pause()) return 'De OSSM kon niet pauzeren';
+    if (needsPause && !this.machine.pause()) return 'The OSSM could not pause';
     this.heldForPreview = true;
     this.hold = { reason: 'depth-preview', since: this.now() };
     this.setHold('depth-preview');
@@ -606,7 +609,7 @@ export class TipEngine extends EventEmitter {
       this.autoPaused = false;
       this.commanded.speed = state.speed ?? 0;
       this.sent.speed = state.speed ?? 0;
-      this.emit('log', 'info', 'hervat op de machine/remote: tip control gaat mee');
+      this.emit('log', 'info', t('resumed on the machine/remote: tip control follows'));
       this.emit('change');
       return;
     }
@@ -647,7 +650,7 @@ export class TipEngine extends EventEmitter {
     // since), except that a fault always shows
     if (!this.hold || (reason === 'fault' && this.hold.reason !== 'fault') || reason === 'homing-failed') {
       this.hold = { reason, since: this.now() };
-      this.emit('log', 'warn', `hold: ${HOLD_REASONS[reason] ?? reason}`);
+      this.emit('log', 'warn', `hold: ${t(HOLD_REASONS[reason] ?? reason)}`);
     }
     this.commanded.speed = 0;
     this.startupHoming = null;
@@ -685,7 +688,7 @@ export class TipEngine extends EventEmitter {
 
     const engine = info.state?.engine;
     if (this.resumeAfterPauseBy) {
-      // The performer can press HERVAT while the pause acknowledgement is
+      // The performer can press RESUME while the pause acknowledgement is
       // still in flight. Keep speed low until we know what the firmware did.
       if (engine === 'paused') {
         this.resumeAfterPauseBy = 0;
@@ -760,7 +763,7 @@ export class TipEngine extends EventEmitter {
     // Playing the right pattern?
     const idx = this.machine.patternIndex(target.pattern);
     if (idx === null) {
-      this.emit('log', 'error', `patroon onbekend: ${target.pattern}`);
+      this.emit('log', 'error', t('unknown pattern: {pattern}', { pattern: target.pattern }));
       this.current = null;
       return;
     }
@@ -957,7 +960,8 @@ export class TipEngine extends EventEmitter {
     const deepest = this.reverseDepth && depth !== null ? 1 - depth + Math.min(stroke ?? 0, depth) : depth;
     const parked = info.state?.engine === 'playing' && info.state.pattern === this.parkedPattern && this.parkedPattern !== null;
     return {
-      hold: this.hold && { reason: this.hold.reason, text: HOLD_REASONS[this.hold.reason] ?? this.hold.reason },
+      language: getLang(),
+      hold: this.hold && { reason: this.hold.reason, text: t(HOLD_REASONS[this.hold.reason] ?? this.hold.reason) },
       startupHoming: Boolean(this.startupHoming),
       depthPreview: this.depthPreview && { id: this.depthPreview.id, stage: this.depthPreview.stage },
       machine: {
@@ -1007,7 +1011,7 @@ export class TipEngine extends EventEmitter {
       before += goal.tokens;
     }
     return this.goals.length
-      ? { name: 'Alle goals bereikt', index: this.goals.length, count: this.goals.length, progress: 1, target: 1, done: true }
+      ? { name: t('All goals reached'), index: this.goals.length, count: this.goals.length, progress: 1, target: 1, done: true }
       : null;
   }
 }

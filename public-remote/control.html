@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="nl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Controle</title>
+<title data-i18n>Control</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <style>
@@ -52,44 +52,51 @@
   .hidden { display: none !important; }
   #message { font-size: 15px; }
   .end { text-align: center; padding: 28px 16px; }
+  .lang-switch { margin-left: auto; display: inline-flex; flex: none; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .lang-switch button { font: 600 12px/1 system-ui, sans-serif; padding: 7px 10px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+  .lang-switch button[aria-pressed=true] { background: rgba(255, 79, 163, .15); color: var(--text); }
 </style>
 </head>
 <body>
 <main>
   <div class="card">
-    <div id="status"><span id="dot"></span><h1 id="title">Verbinden…</h1></div>
+    <div id="status"><span id="dot"></span><h1 id="title">Connecting…</h1></div>
     <div id="message" class="muted" style="margin-top:6px"></div>
     <div id="timer" class="hidden">0:00</div>
     <div id="timer-bar" class="bar hidden"><div></div></div>
   </div>
 
   <div id="live" class="card hidden">
-    <h2>De machine</h2>
-    <div id="stage" aria-label="Machine: live positie" aria-disabled="true">
+    <h2 data-i18n>The machine</h2>
+    <div id="stage" aria-label="Machine: live position" aria-disabled="true">
       <div id="band" class="hidden"></div>
       <div id="rod"></div>
       <div id="target" class="hidden"></div>
     </div>
-    <div id="scale"><span>uit</span><span id="band-label"></span><span>in</span></div>
-    <div id="speeds"><span id="set-speed" title="Percentage van de maximale machinesnelheid">Ingesteld —</span><span id="live-speed">Beweging —</span></div>
-    <div id="stage-hint" class="muted">De stream kan enkele seconden achterlopen op deze weergave.</div>
+    <div id="scale"><span data-i18n>out</span><span id="band-label"></span><span data-i18n>in</span></div>
+    <div id="speeds"><span id="set-speed" title="Percentage of the maximum machine speed" data-i18n-attr="title">Set to —</span><span id="live-speed">Motion —</span></div>
+    <div id="stage-hint" class="muted"></div>
   </div>
 
   <div id="controls" class="card hidden">
-    <h2>Kies wat de machine doet</h2>
-    <p class="muted" style="font-size:14px">Tik op ? om vijf seconden te bekijken zonder het patroon te starten.</p>
+    <h2 data-i18n>Choose what the machine does</h2>
+    <p class="muted" style="font-size:14px" data-i18n>Tap ? to watch five seconds without starting the pattern.</p>
     <div id="patterns"></div>
-    <p id="speed-note" class="muted" style="font-size:13px">Snelheid is een percentage van de toegestane maximale snelheid.</p>
+    <p id="speed-note" class="muted" style="font-size:13px"></p>
     <div id="sliders" style="margin-top:8px">
-      <div class="slider"><label for="speed">Snelheid</label><input id="speed" type="range" min="0" max="100"><output for="speed"></output></div>
-      <div class="slider" id="depth-control"><label for="depth">Diepte</label><input id="depth" type="range" min="0" max="100"><output for="depth"></output></div>
-      <div class="slider" id="stroke-control"><label for="stroke">Slag</label><input id="stroke" type="range" min="0" max="100"><output for="stroke"></output></div>
+      <div class="slider"><label for="speed" data-i18n>Speed</label><input id="speed" type="range" min="0" max="100"><output for="speed"></output></div>
+      <div class="slider" id="depth-control"><label for="depth" data-i18n>Depth</label><input id="depth" type="range" min="0" max="100"><output for="depth"></output></div>
+      <div class="slider" id="stroke-control"><label for="stroke" data-i18n>Stroke</label><input id="stroke" type="range" min="0" max="100"><output for="stroke"></output></div>
     </div>
   </div>
 </main>
 <script nonce="__NONCE__">
+  /*__I18N__*/
   /*__PATTERN_HELP__*/
   const $ = (id) => document.getElementById(id);
+  // Language: a lang URL parameter, else the last choice, else the browser's
+  initLang({ browser: true });
+  $('status').append(languageSwitch());
   const token = location.pathname.split('/')[2];
   const base = `/c/${token}`;
   const storageKey = `ossm-control-${token}`;
@@ -101,31 +108,44 @@
   let view = null;
   let events = null;
   let ended = false;
+  let heading = 'Connecting…'; // title while there is no view
+  let failure = null; // { title, message, retry } after fail()
+  let liveVelocity = null; // mm/s, for redrawing after a language switch
+  let details = new Map(); // pattern name -> preview (the poll route sends them only on change)
 
   const TEXT = {
-    waiting: ['Je staat in de rij', 'var(--warn)'],
-    active: ['Jij hebt de controle', 'var(--ok)'],
-    paused: ['Even gepauzeerd', 'var(--warn)'],
-    done: ['Je tijd is om', 'var(--muted)'],
-    revoked: ['De controle is beëindigd', 'var(--muted)'],
-    expired: ['Deze link is verlopen', 'var(--muted)'],
-    missed: ['Je was er niet op je beurt', 'var(--muted)'],
+    waiting: ["You're in the queue", 'var(--warn)'],
+    active: ['You have control', 'var(--ok)'],
+    paused: ['Paused for a moment', 'var(--warn)'],
+    done: ['Your time is up', 'var(--muted)'],
+    revoked: ['Control has ended', 'var(--muted)'],
+    expired: ['This link has expired', 'var(--muted)'],
+    missed: ["You weren't there for your turn", 'var(--muted)'],
+  };
+  const CHOOSE = {
+    patterns: "Choose a pattern and speed. Everything stays within the performer's limits.",
+    sliders: "Choose a pattern and speed, and optionally set depth and stroke. Everything stays within the performer's limits.",
+    manual: "Choose a pattern and speed, or choose Mouse control. Everything stays within the performer's limits.",
+    slidersManual: "Choose a pattern and speed, and optionally set depth and stroke, or choose Mouse control. Everything stays within the performer's limits.",
   };
 
-  function fail(title, message) {
+  // `retry`: the message came from the server in the language at the time;
+  // a language switch asks again (as a reload would)
+  function fail(title, message, retry = false) {
+    failure = { title, message, retry };
     ended = true;
     events?.close();
-    $('title').textContent = title;
-    $('message').textContent = message ?? '';
+    $('title').textContent = t(title);
+    $('message').textContent = message ? t(message) : '';
     $('dot').style.background = 'var(--bad)';
     stopDrag();
     for (const id of ['timer', 'timer-bar', 'live', 'controls']) $(id).classList.add('hidden');
   }
 
   async function post(route, body, keepalive = false) {
-    const r = await fetch(`${base}/${route}`, { method: 'POST', signal: route === 'poll' ? AbortSignal.timeout(2500) : undefined, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, secret }), keepalive });
+    const r = await fetch(`${base}/${route}`, { method: 'POST', signal: route === 'poll' ? AbortSignal.timeout(2500) : undefined, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, secret, lang: getLang() }), keepalive });
     const result = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(result.error ?? `Fout ${r.status}`), { status: r.status });
+    if (!r.ok) throw Object.assign(new Error(result.error ?? t('Error {status}', { status: r.status })), { status: r.status });
     return result;
   }
 
@@ -136,7 +156,7 @@
       store.set(secret);
       connect();
     } catch (error) {
-      if ([404, 409, 410].includes(error.status)) fail('Geen toegang', error.message);
+      if ([404, 409, 410].includes(error.status)) fail('No access', error.message, true);
       else setTimeout(claim, 3000);
     }
   }
@@ -151,17 +171,23 @@
     lastMotionAt = now;
     $('rod').style.transitionDuration = `${interval}ms`;
     $('rod').style.width = `${Math.max(6, Math.min(100, position * 100))}%`;
-    if (Number.isFinite(velocity)) $('live-speed').textContent = `Beweging ${velocity} mm/s`;
+    if (Number.isFinite(velocity)) showSpeed(velocity);
+  }
+
+  function showSpeed(value) {
+    liveVelocity = value;
+    $('live-speed').textContent = value === null ? t('Motion —') : t('Motion {speed} mm/s', { speed: value });
   }
 
   function reconnect() {
     if (ended) return;
     stopDrag();
     view = null;
-    $('live-speed').textContent = 'Beweging —';
+    showSpeed(null);
     lastMotionAt = 0;
     lastSample = null;
-    $('title').textContent = 'Verbinding herstellen…';
+    heading = 'Reconnecting…';
+    $('title').textContent = t(heading);
     setTimeout(connect, 2000);
   }
 
@@ -170,10 +196,10 @@
       const result = await post('poll', { patterns: JSON.stringify(view?.patterns) });
       render(result.view);
       if (result.motion) showMotion(result.motion);
-      else $('live-speed').textContent = 'Beweging —';
+      else showSpeed(null);
       if (!ended) setTimeout(poll, view.state === 'active' ? 160 : 450);
     } catch (error) {
-      if (error.status === 403) return fail('Geen toegang', 'Deze sessie is verlopen.');
+      if (error.status === 403) return fail('No access', 'This session has expired.');
       reconnect();
     }
   }
@@ -205,14 +231,15 @@
     button.onclick = () => { stopDrag(); send({ pattern: name }); };
     info.className = 'pattern-info';
     info.textContent = '?';
-    info.setAttribute('aria-label', `Voorbeeld van ${name}`);
+    info.dataset.patternName = name;
+    info.setAttribute('aria-label', t('Preview of {pattern}', { pattern: name }));
     info.setAttribute('aria-describedby', tip.id);
     info.setAttribute('aria-expanded', 'false');
     if (detail?.plot) {
       const ns = 'http://www.w3.org/2000/svg';
       const graph = document.createElementNS(ns, 'svg');
       graph.setAttribute('viewBox', '0 0 120 36');
-      graph.setAttribute('aria-label', 'Gesimuleerde beweging');
+      graph.setAttribute('aria-label', t('Simulated motion'));
       graph.setAttribute('role', 'img');
       const line = document.createElementNS(ns, 'polyline');
       line.setAttribute('points', detail.plot);
@@ -222,7 +249,7 @@
       graph.append(line);
       tip.append(graph);
     }
-    tip.append(detail?.description || 'Voor dit patroon is nog geen voorbeeld beschikbaar.');
+    tip.append(detail?.description ? t(detail.description) : t('No preview is available for this pattern yet.'));
     option.append(button, info, tip);
     return option;
   }
@@ -231,24 +258,27 @@
     const button = document.createElement('button');
     button.className = 'mode-manual';
     button.dataset.mode = 'manual';
-    button.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/></svg>Muisbediening';
-    button.title = 'Bedien de machine zelf door in de machinebalk te slepen';
+    button.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/></svg>';
+    button.append(t('Mouse control'));
+    button.title = t('Control the machine yourself by dragging in the machine bar');
     button.onclick = () => { stopDrag(); send({ mode: 'manual' }); };
     return button;
   }
 
   function render(v) {
     view = v;
+    if (v.patternDetails) details = new Map(v.patternDetails.map((p) => [p.name, p]));
     const [title, color] = TEXT[v.state] ?? ['…', 'var(--muted)'];
-    $('title').textContent = title;
+    $('title').textContent = t(title);
     $('dot').style.background = color;
     const over = ['done', 'revoked', 'expired', 'missed'].includes(v.state);
-    $('message').textContent = over ? 'Bedankt! Je kunt deze pagina sluiten.'
-      : v.state === 'waiting' ? `${v.ahead ? `${v.ahead} voor je.` : 'Je bent als volgende aan de beurt.'} Laat deze pagina open. Je hebt nog ${clock(v.remaining)}.`
-      : v.state === 'paused' ? 'De performer heeft gepauzeerd. Je tijd staat stil.'
-      : v.waitLeft !== null ? `Je bent aan de beurt. Nog ${v.waitLeft}s om te beginnen.`
-      : v.manual?.selected ? 'Muisbediening: sleep in de machinebalk. Alles blijft binnen de grenzen van de performer.'
-      : `Kies een patroon en snelheid${v.allow === 'patterns-sliders' ? ', en stel eventueel diepte en slag in' : ''}${v.manual ? ', of kies Muisbediening' : ''}. Alles blijft binnen de grenzen van de performer.`;
+    const sliders = v.allow === 'patterns-sliders';
+    $('message').textContent = over ? t('Thank you! You can close this page.')
+      : v.state === 'waiting' ? `${v.ahead ? t('{ahead} ahead of you.', { ahead: v.ahead }) : t("You're next.")} ${t('Keep this page open. You have {time} left.', { time: clock(v.remaining) })}`
+      : v.state === 'paused' ? t('The performer has paused. Your time is on hold.')
+      : v.waitLeft !== null ? t("It's your turn. {seconds}s left to start.", { seconds: v.waitLeft })
+      : v.manual?.selected ? t("Mouse control: drag in the machine bar. Everything stays within the performer's limits.")
+      : t(CHOOSE[sliders ? (v.manual ? 'slidersManual' : 'sliders') : (v.manual ? 'manual' : 'patterns')]);
     $('timer').classList.toggle('hidden', over);
     $('timer-bar').classList.toggle('hidden', over);
     $('timer').textContent = clock(v.remaining);
@@ -260,25 +290,24 @@
     if (over) { ended = true; events?.close(); return; }
 
     const canUse = v.state === 'active' || v.state === 'waiting';
-    $('set-speed').textContent = `${v.manual?.selected ? 'Volgsnelheid max' : 'Ingesteld'} ${percent(v.speed ?? 0)}`;
+    $('set-speed').textContent = t(v.manual?.selected ? 'Max follow speed {value}' : 'Set to {value}', { value: percent(v.speed ?? 0) });
     // One machine bar: live position, and in mouse mode also the reachable band
     $('stage').dataset.mode = manualMode ? 'manual' : 'live';
     $('stage').setAttribute('aria-disabled', String(!manualMode || v.state !== 'active'));
-    $('stage').setAttribute('aria-label', manualMode ? 'Machine: houd ingedrukt en sleep om te bedienen' : 'Machine: live positie');
+    $('stage').setAttribute('aria-label', t(manualMode ? 'Machine: press, hold and drag to control' : 'Machine: live position'));
     $('band').classList.toggle('hidden', !manualMode);
-    $('band-label').textContent = manualMode ? `bereik ${percent(v.manual.from)}–${percent(v.manual.to)}` : '';
+    $('band-label').textContent = manualMode ? t('range {from}–{to}', { from: percent(v.manual.from), to: percent(v.manual.to) }) : '';
     if (manualMode) {
       $('band').style.left = `${v.manual.from * 100}%`;
       $('band').style.width = `${(v.manual.to - v.manual.from) * 100}%`;
     }
     $('stage-hint').classList.toggle('manual', manualMode);
-    $('stage-hint').textContent = manualMode
-      ? 'Houd ingedrukt in de balk en sleep. De machine volgt binnen het gemarkeerde bereik. Loslaten: de machine blijft staan.'
-      : 'De stream kan enkele seconden achterlopen op deze weergave.';
+    $('stage-hint').textContent = t(manualMode
+      ? 'Press and hold in the bar and drag. The machine follows within the marked range. Let go: the machine stops.'
+      : 'The stream may lag a few seconds behind this view.');
     const names = `${v.manual ? 'manual\n' : ''}${v.patterns.join('\n')}`;
     if ($('patterns').dataset.names !== names) {
       $('patterns').dataset.names = names;
-      const details = new Map((v.patternDetails ?? []).map((p) => [p.name, p]));
       $('patterns').replaceChildren(
         ...(v.manual ? [manualButton()] : []),
         ...v.patterns.map((name, i) => patternOption(name, details.get(name), i)),
@@ -297,9 +326,9 @@
     $('stroke-control').classList.toggle('hidden', v.allow !== 'patterns-sliders' || manualMode);
     // Mouse control follows at the highest allowed speed: no speed slider
     $('sliders').classList.toggle('hidden', manualMode);
-    $('speed-note').textContent = manualMode
-      ? 'Muisbediening volgt op de hoogste toegestane snelheid.'
-      : 'Snelheid is een percentage van de toegestane maximale snelheid.';
+    $('speed-note').textContent = t(manualMode
+      ? 'Mouse control follows at the highest allowed speed.'
+      : 'Speed is a percentage of the allowed maximum speed.');
     for (const key of ['speed', 'depth', 'stroke']) {
       const input = $(key);
       input.disabled = !canUse || manualMode;
@@ -414,7 +443,25 @@
   addEventListener('pagehide', stopDrag);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopDrag(); });
 
-  if (!/^[A-Za-z0-9_-]{16,64}$/.test(token ?? '')) fail('Geen toegang', 'Deze link klopt niet.');
+  // A language switch redraws everything built in code
+  addEventListener('langchange', () => {
+    if (failure?.retry) {
+      failure = null;
+      ended = false;
+      claim();
+    } else if (failure) {
+      fail(failure.title, failure.message);
+    } else if (view) {
+      $('patterns').dataset.names = '';
+      render(view);
+    } else {
+      $('title').textContent = t(heading);
+    }
+    showSpeed(liveVelocity);
+  });
+
+  $('title').textContent = t(heading);
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(token ?? '')) fail('No access', 'This link is not valid.');
   else claim();
 </script>
 </body>
