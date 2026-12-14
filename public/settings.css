@@ -47,3 +47,20 @@ section .safety { background: var(--accent-soft); border: none; margin-bottom: 1
   #menu .check { flex-wrap: wrap; }
   #menu select { max-width: 100%; }
 }
+
+/* OSSM firmware */
+#page-firmware [hidden] { display: none !important; }
+.fw-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 6px 0 10px; }
+.fw-facts dt { color: var(--muted); }
+.fw-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.fw-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.fw-progress { display: grid; gap: 6px; margin: 10px 0; }
+.fw-bar { height: 10px; border-radius: 6px; background: var(--line); overflow: hidden; }
+.fw-bar div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.fw-progress[data-phase=failed] .fw-bar div { background: var(--bad); }
+.fw-progress[data-phase=done] .fw-bar div { background: var(--ok); }
+#fw-phase[data-kind=err], #fw-note[data-kind=err] { color: var(--bad); }
+#fw-phase[data-kind=ok] { color: var(--ok); }
+.fw-file { margin: 12px 0; }
+.fw-file summary { cursor: pointer; color: var(--accent); }
+.fw-safety { padding-left: 20px; margin: 12px 0 0; }

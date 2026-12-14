@@ -193,6 +193,35 @@
     <div id="overlay"></div>
   </section>
 
+  <section class="card" id="page-firmware" hidden>
+    <h2 data-i18n>OSSM firmware</h2>
+    <p class="intro" data-i18n>Update the firmware of your OSSM over WiFi. The update comes from the releases of the OSSM fork this app is made for.</p>
+    <dl id="fw-current" class="fw-facts"></dl>
+    <p id="fw-note" class="hint"></p>
+    <div class="fw-actions">
+      <button id="fw-check" data-i18n>Check for updates</button>
+      <button id="fw-install" class="primary" hidden></button>
+    </div>
+    <p id="fw-latest" class="hint" hidden></p>
+    <div id="fw-progress" class="fw-progress" hidden>
+      <div class="fw-bar"><div></div></div>
+      <span id="fw-phase" role="status"></span>
+    </div>
+    <details class="fw-file">
+      <summary data-i18n>Install a file</summary>
+      <p class="hint" data-i18n>Choose the update image for your board: the file ending in <code>-ota.bin</code> from the release page. The OSSM checks that it fits its board before installing it.</p>
+      <div class="fw-actions">
+        <input id="fw-file" type="file" accept=".bin,application/octet-stream">
+        <button id="fw-upload" data-i18n disabled>Install file</button>
+      </div>
+    </details>
+    <ul class="hint fw-safety">
+      <li data-i18n>The machine stops and restarts during the update. Tips wait until you press START again.</li>
+      <li data-i18n>Keep the OSSM powered and on WiFi until it is back (about a minute).</li>
+      <li data-i18n>If the new firmware does not start properly, the OSSM goes back to the previous firmware by itself.</li>
+    </ul>
+  </section>
+
   <section class="card" id="page-language" hidden>
     <h2 data-i18n>Language</h2>
     <p class="intro" data-i18n>The language of the panel, these settings, the OBS overlay and the app's messages. A viewer's control page follows the language of the viewer's own browser.</p>
@@ -219,6 +248,7 @@
   import './i18n/nl-patterns.js';
   import { setupDepthPreview } from './depth-preview.js';
   import { setupNavigation } from './settings-nav.js';
+  import { setupFirmware } from './firmware.js';
 
   initLang();
   const $ = (id) => document.getElementById(id);
@@ -228,6 +258,7 @@
   });
   $('back').href = `panel.html#token=${encodeURIComponent(token)}`;
   const showError = setupNavigation(stop);
+  setupFirmware();
   let saved = null;      // last saved settings
   let s = null;          // settings being edited
   let patterns = [];

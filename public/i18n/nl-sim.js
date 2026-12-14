@@ -109,4 +109,10 @@ addDutch({
   'latency {ms} ms': 'vertraging {ms} ms',
   'motor fault injected': 'motorstoring veroorzaakt',
   'firmware WebAssembly failed to load: {error}': 'firmware-WebAssembly kon niet laden: {error}',
+  'firmware update of {size} bytes announced by client {id}': 'firmware-update van {size} bytes aangekondigd door client {id}',
+  'the next firmware update will not start (the machine goes back)': 'de volgende firmware-update start niet (de machine gaat terug)',
+  'firmware updates work again': 'firmware-updates werken weer',
+  'firmware {version} did not start: going back to {previous}': 'firmware {version} startte niet: terug naar {previous}',
+  'firmware updated to {version}, restarting': 'firmware bijgewerkt naar {version}, herstart',
+  'Next firmware update fails': 'Volgende firmware-update mislukt',
 });

@@ -3,7 +3,7 @@
 [English](README.md) · **Nederlands**
 
 > [!IMPORTANT]
-> **Alleen bedoeld voor mijn eigen fork van de OSSM-firmware.** Deze app werkt uitsluitend samen met [kinkyGameIndustry/ossm](https://github.com/kinkyGameIndustry/ossm), mijn fork van [ossm-rs/ossm](https://github.com/ossm-rs/ossm), met de WebSocket-bediening die alleen in die fork zit: release [v2.0.0](https://github.com/kinkyGameIndustry/ossm/releases/tag/v2.0.0) of nieuwer, gebouwd vanuit de branch [`feat/websocket-telemetry`](https://github.com/kinkyGameIndustry/ossm/tree/feat/websocket-telemetry). Die firmware staat niet op de `main`-branch van de fork; daar staat alleen de beschrijving. Met de officiële ossm-rs-firmware, de originele OSSM-firmware of andere forks werkt hij niet. Dit is geen officieel OSSM-project en er wordt geen ondersteuning gegeven voor andere opstellingen. Gebruik op eigen risico.
+> **Alleen bedoeld voor mijn eigen fork van de OSSM-firmware.** Deze app werkt uitsluitend samen met [kinkyGameIndustry/ossm](https://github.com/kinkyGameIndustry/ossm), mijn fork van [ossm-rs/ossm](https://github.com/ossm-rs/ossm), met de WebSocket-bediening die alleen in die fork zit: release [v2.1.0](https://github.com/kinkyGameIndustry/ossm/releases/tag/v2.1.0) of nieuwer, gebouwd vanuit de branch [`feat/websocket-telemetry`](https://github.com/kinkyGameIndustry/ossm/tree/feat/websocket-telemetry). Die firmware staat niet op de `main`-branch van de fork; daar staat alleen de beschrijving. Met de officiële ossm-rs-firmware, de originele OSSM-firmware of andere forks werkt hij niet. Dit is geen officieel OSSM-project en er wordt geen ondersteuning gegeven voor andere opstellingen. Gebruik op eigen risico.
 
 Met OSSM Tip Control koppel je tips aan bewegingen van je OSSM. Je beheert de wachtrij en comfortgrenzen in het paneel, toont een overlay in OBS en kunt één kijker tijdelijk de bediening geven.
 
@@ -37,7 +37,7 @@ De app is tweetalig: **Engels** (standaard) en **Nederlands**.
 
 ## Echte OSSM koppelen
 
-1. Flash [firmware v2.0.0](https://github.com/kinkyGameIndustry/ossm/releases/tag/v2.0.0) of nieuwer uit mijn fork (WebSocket-bediening) en verbind de OSSM met hetzelfde lokale netwerk als je computer. Zie [firmware en wifi](#firmware-en-wifi).
+1. Flash [firmware v2.1.0](https://github.com/kinkyGameIndustry/ossm/releases/tag/v2.1.0) of nieuwer uit mijn fork (WebSocket-bediening) en verbind de OSSM met hetzelfde lokale netwerk als je computer. Zie [firmware en wifi](#firmware-en-wifi).
 2. Start de gewenste omgeving één keer om het bestand uit de tabel aan te maken. Sluit af met **Ctrl+C** voordat je het bestand bewerkt.
 3. Vul in het bestaande blok `ossm` de waarden van je eigen machine in. Bewaar de aanhalingstekens, ook bij een code die met nul begint.
 4. Start dezelfde omgeving opnieuw. Open de volledige **Panel**-link uit de terminal. Controleer of de app verbinding én de bediening heeft.
@@ -206,7 +206,18 @@ De beschikbare patronen komen van de verbonden firmware. Controleer na een firmw
 
 ## Firmware en wifi
 
-De fysieke koppeling vereist de firmware uit mijn fork [kinkyGameIndustry/ossm](https://github.com/kinkyGameIndustry/ossm) met de `websocket`-feature (`OSSM_WEBSOCKET=1`). Deze feature zit niet in de officiële ossm-rs-firmware. Gebruik de [release v2.0.0](https://github.com/kinkyGameIndustry/ossm/releases/tag/v2.0.0) (flashen met de Espressif Web Flasher, zoals daar beschreven) of bouw de branch [`feat/websocket-telemetry`](https://github.com/kinkyGameIndustry/ossm/tree/feat/websocket-telemetry), met de broncode en de protocolbeschrijving. De `main`-branch van de fork bevat deze firmware niet.
+De fysieke koppeling vereist de firmware uit mijn fork [kinkyGameIndustry/ossm](https://github.com/kinkyGameIndustry/ossm) met de `websocket`-feature (`OSSM_WEBSOCKET=1`). Deze feature zit niet in de officiële ossm-rs-firmware. Gebruik de [release v2.1.0](https://github.com/kinkyGameIndustry/ossm/releases/tag/v2.1.0) (flashen met de Espressif Web Flasher, zoals daar beschreven) of bouw de branch [`feat/websocket-telemetry`](https://github.com/kinkyGameIndustry/ossm/tree/feat/websocket-telemetry), met de broncode en de protocolbeschrijving. De `main`-branch van de fork bevat deze firmware niet.
+
+### Firmware-updates
+
+Vanaf firmware v2.1.0 werkt de app de OSSM bij via wifi: open **Instellingen → OSSM-firmware**.
+
+- **Zoek naar updates** kijkt naar de nieuwste release van [kinkyGameIndustry/ossm](https://github.com/kinkyGameIndustry/ossm/releases) en toont of die nieuwer is. **Installeren** downloadt het update-image voor je board, controleert de SHA-256 en stuurt het naar de OSSM.
+- **Een bestand installeren** neemt een update-image dat je zelf gedownload hebt (het bestand dat eindigt op `-ota.bin`).
+- De app stopt eerst de machine. Tips wachten tot je opnieuw op **START** drukt. De OSSM herstart met een nieuwe controlecode: vul die in het paneel in.
+- De OSSM weigert images voor een ander board en gaat vanzelf terug naar de vorige firmware als de nieuwe niet goed start. De instellingen melden dat dan.
+
+Firmware v2.0.0 en ouder kan niet via wifi bijwerken. Flash één keer v2.1.0 via USB (die heeft een nieuwe partitietabel met twee firmwareslots); daarna werken updates vanuit de app. De app maakt alleen contact met GitHub als je op de knop drukt.
 
 De lokale Improv-build op commit `422b2fb` ondersteunt wifi-instelling via **Improv via BLE** in onder meer Home Assistant. Dat kan bij stilstand wanneer Bluetooth beschikbaar is, bijvoorbeeld zonder werkende thuiswifi. Na een geslaagde verbinding en zodra de motor uit staat, herstart deze build zonder Bluetooth. Gebruik daarna de nieuwe controlecode in het paneel.
 
@@ -241,7 +252,7 @@ npm run sim -- --js           # zonder WebAssembly: een eenvoudig JavaScript-mod
 
 Alleen de virtuele machine begint met controlecode `123456`. Na **Herstart machine** staat de nieuwe code op de machinepagina. Vul die in het paneel in. Zonder gebouwde WebAssembly kiest `npm run sim` automatisch het eenvoudigere JavaScript-model.
 
-Firmware-bron: `kinkyGameIndustry/ossm`, branch `feat/websocket-telemetry` (niet `main`). Een andere branch of tag, zoals `v2.0.0`, kies je met
+Firmware-bron: `kinkyGameIndustry/ossm`, branch `feat/websocket-telemetry` (niet `main`). Een andere branch of tag, zoals `v2.1.0`, kies je met
 `docker build --build-arg FIRMWARE_REF=...` (zie `sim/Dockerfile`).
 Met je eigen lokale firmware-checkout naast dit project (`../ossm-nextgen/ossm-new`): `npm run sim:build:nextgen`. Haal eerst grote `target`-mappen weg of kopieer de bron zonder `target`; die worden anders mee naar Docker gestuurd.
 

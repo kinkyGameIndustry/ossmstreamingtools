@@ -224,6 +224,10 @@ export class OssmLink extends EventEmitter {
         this.info.motion = message;
         this.emit('motion', message);
         return; // 100 Hz: no 'change'
+      case 'update':
+        // The answer to announceUpdate
+        this.pendingUpdate?.(message);
+        break;
       case 'error':
         this.emit('log', 'warn', t('machine: {message}', { message: message.message }));
         break;
@@ -276,6 +280,34 @@ export class OssmLink extends EventEmitter {
   move(position) { return this.canMove() && this.info.inControl && this.send({ type: 'move', position }); }
   /** Whether the firmware has manual control (the 'move' command). */
   canMove() { return this.info.hello?.manual === true; }
+
+  /**
+   * Announces a firmware image (firmware 2.1.0+, see ossm/firmware.js).
+   * Resolves with the machine's answer: { ok, token } or { ok: false, reason }.
+   */
+  announceUpdate(size, sha256, timeoutMs = 5000) {
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => finish({ ok: false, reason: 'timeout' }), timeoutMs);
+      const finish = (answer) => {
+        clearTimeout(timer);
+        if (this.pendingUpdate === finish) this.pendingUpdate = null;
+        resolve(answer);
+      };
+      this.pendingUpdate?.({ ok: false, reason: 'replaced' });
+      this.pendingUpdate = finish;
+      if (!this.info.inControl || !this.send({ type: 'update', size, sha256 })) finish({ ok: false, reason: 'not in control' });
+    });
+  }
+
+  /** Where the machine takes the firmware image for `token`: http://<host>/update?token=... */
+  updateUrl(token) {
+    const url = new URL(this.url);
+    url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
+    url.pathname = '/update';
+    url.search = `?token=${encodeURIComponent(token)}`;
+    url.hash = '';
+    return url.href;
+  }
 }
 
 export function normalizeName(name) {

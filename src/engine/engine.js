@@ -26,6 +26,7 @@ export const HOLD_REASONS = {
   fault: 'Machine fault',
   'homing-failed': 'Homing was not confirmed',
   'depth-preview': 'Tip control paused for the depth test',
+  'firmware-update': 'Stopped for a firmware update',
 };
 
 const DEFAULT_LIMITS = {
@@ -265,6 +266,7 @@ export class TipEngine extends EventEmitter {
 
   // Error texts are English; the panel's API (server/http.js) translates them
   controlError() {
+    if (this.firmwareUpdate) return 'A firmware update is running';
     if (this.stopPending) {
       if (!isMotorOff(this.machine.info)) return 'Wait until the motor is switched off';
       this.stopPending = false;
@@ -963,6 +965,7 @@ export class TipEngine extends EventEmitter {
       language: getLang(),
       hold: this.hold && { reason: this.hold.reason, text: t(HOLD_REASONS[this.hold.reason] ?? this.hold.reason) },
       startupHoming: Boolean(this.startupHoming),
+      firmwareUpdate: Boolean(this.firmwareUpdate),
       depthPreview: this.depthPreview && { id: this.depthPreview.id, stage: this.depthPreview.stage },
       machine: {
         connected: info.connected,

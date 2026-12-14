@@ -3,7 +3,7 @@
 **English** · [Nederlands](README.nl.md)
 
 > [!IMPORTANT]
-> **Intended only for my own fork of the OSSM firmware.** This app works exclusively with [kinkyGameIndustry/ossm](https://github.com/kinkyGameIndustry/ossm), my fork of [ossm-rs/ossm](https://github.com/ossm-rs/ossm), using the WebSocket control that only exists in that fork: release [v2.0.0](https://github.com/kinkyGameIndustry/ossm/releases/tag/v2.0.0) or newer, built from the branch [`feat/websocket-telemetry`](https://github.com/kinkyGameIndustry/ossm/tree/feat/websocket-telemetry). That firmware is not on the fork's `main` branch, which only holds its description. It does not work with the official ossm-rs firmware, the original OSSM firmware or other forks. This is not an official OSSM project, and no support is given for other setups. Use at your own risk.
+> **Intended only for my own fork of the OSSM firmware.** This app works exclusively with [kinkyGameIndustry/ossm](https://github.com/kinkyGameIndustry/ossm), my fork of [ossm-rs/ossm](https://github.com/ossm-rs/ossm), using the WebSocket control that only exists in that fork: release [v2.1.0](https://github.com/kinkyGameIndustry/ossm/releases/tag/v2.1.0) or newer, built from the branch [`feat/websocket-telemetry`](https://github.com/kinkyGameIndustry/ossm/tree/feat/websocket-telemetry). That firmware is not on the fork's `main` branch, which only holds its description. It does not work with the official ossm-rs firmware, the original OSSM firmware or other forks. This is not an official OSSM project, and no support is given for other setups. Use at your own risk.
 
 OSSM Tip Control links tips to movements of your OSSM. You manage the queue and comfort limits in the panel, show an overlay in OBS, and can give one viewer temporary control.
 
@@ -37,7 +37,7 @@ The app is bilingual: **English** (default) and **Dutch**.
 
 ## Connect a real OSSM
 
-1. Flash [firmware v2.0.0](https://github.com/kinkyGameIndustry/ossm/releases/tag/v2.0.0) or newer from my fork (WebSocket control), and connect the OSSM to the same local network as your computer. See [firmware and Wi-Fi](#firmware-and-wi-fi).
+1. Flash [firmware v2.1.0](https://github.com/kinkyGameIndustry/ossm/releases/tag/v2.1.0) or newer from my fork (WebSocket control), and connect the OSSM to the same local network as your computer. See [firmware and Wi-Fi](#firmware-and-wi-fi).
 2. Start the environment you want once, so the file from the table is created. Quit with **Ctrl+C** before you edit the file.
 3. Fill in your own machine's values in the existing `ossm` block. Keep the quotes, also for a code that starts with zero.
 4. Start the same environment again. Open the full **Panel** link from the terminal. Check that the app is connected *and* in control.
@@ -206,7 +206,18 @@ The available patterns come from the connected firmware. After a firmware change
 
 ## Firmware and Wi-Fi
 
-The physical connection requires the firmware from my fork [kinkyGameIndustry/ossm](https://github.com/kinkyGameIndustry/ossm) with the `websocket` feature (`OSSM_WEBSOCKET=1`). This feature is not part of the official ossm-rs firmware. Use the [v2.0.0 release](https://github.com/kinkyGameIndustry/ossm/releases/tag/v2.0.0) (flash it with the Espressif Web Flasher, as described there) or build the branch [`feat/websocket-telemetry`](https://github.com/kinkyGameIndustry/ossm/tree/feat/websocket-telemetry), which holds the source and the protocol documentation. The fork's `main` branch does not contain this firmware.
+The physical connection requires the firmware from my fork [kinkyGameIndustry/ossm](https://github.com/kinkyGameIndustry/ossm) with the `websocket` feature (`OSSM_WEBSOCKET=1`). This feature is not part of the official ossm-rs firmware. Use the [v2.1.0 release](https://github.com/kinkyGameIndustry/ossm/releases/tag/v2.1.0) (flash it with the Espressif Web Flasher, as described there) or build the branch [`feat/websocket-telemetry`](https://github.com/kinkyGameIndustry/ossm/tree/feat/websocket-telemetry), which holds the source and the protocol documentation. The fork's `main` branch does not contain this firmware.
+
+### Firmware updates
+
+From firmware v2.1.0 the app updates the OSSM over WiFi: open **Settings → OSSM firmware**.
+
+- **Check for updates** looks up the latest release of [kinkyGameIndustry/ossm](https://github.com/kinkyGameIndustry/ossm/releases) and shows whether it is newer. **Install** downloads the update image for your board, checks its SHA-256 and sends it to the OSSM.
+- **Install a file** takes an update image you downloaded yourself (the file ending in `-ota.bin`).
+- The app stops the machine first. Tips wait until you press **START** again. The OSSM restarts with a new control code: enter it in the panel.
+- The OSSM refuses images for another board, and goes back to the previous firmware by itself if the new one does not start properly. The settings then say so.
+
+Firmware v2.0.0 and older cannot update over WiFi. Flash v2.1.0 over USB once (it has a new partition table with two firmware slots); after that, updates work from the app. The check only contacts GitHub when you press the button.
 
 The local Improv build at commit `422b2fb` supports Wi-Fi setup via **Improv via BLE**, for instance in Home Assistant. That works at standstill when Bluetooth is available, for example without working home Wi-Fi. After a successful connection, and as soon as the motor is off, this build restarts without Bluetooth. Then use the new control code in the panel.
 
@@ -241,7 +252,7 @@ npm run sim -- --js           # without WebAssembly: a simple JavaScript model
 
 Only the virtual machine starts with control code `123456`. After **Restart machine** the new code is shown on the machine page. Enter it in the panel. Without built WebAssembly, `npm run sim` automatically picks the simpler JavaScript model.
 
-Firmware source: `kinkyGameIndustry/ossm`, branch `feat/websocket-telemetry` (not `main`). Choose another branch or tag, such as `v2.0.0`, with
+Firmware source: `kinkyGameIndustry/ossm`, branch `feat/websocket-telemetry` (not `main`). Choose another branch or tag, such as `v2.1.0`, with
 `docker build --build-arg FIRMWARE_REF=...` (see `sim/Dockerfile`).
 With your own local firmware checkout next to this project (`../ossm-nextgen/ossm-new`): `npm run sim:build:nextgen`. Remove large `target` folders first, or copy the source without `target`; otherwise they are sent to Docker too.
 

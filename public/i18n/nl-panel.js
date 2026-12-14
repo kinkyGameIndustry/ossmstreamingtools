@@ -179,4 +179,5 @@ addDutch({
   'waiting for {user}…': 'wacht op {user}…',
   'by {user}': 'door {user}',
   'Next: {name}': 'Volgende: {name}',
+  'Wait until the firmware update is finished, then press START.': 'Wacht tot de firmware-update klaar is en druk dan op START.',
 });

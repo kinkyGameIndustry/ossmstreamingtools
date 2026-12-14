@@ -20,8 +20,10 @@ const TYPES = {
 };
 const MOTION_INTERVAL_MS = 33; // ~30 fps for the overlay's stroke bar
 const MAX_BODY = 64 * 1024;
+// A firmware update image is about 1.6 MB; the machine's slots hold 1.9 MB
+const MAX_FIRMWARE = 4 * 1024 * 1024;
 
-export function startHttpServer({ tunnel, host, port, token, publicDir, engine, link, onTip, onCode, onLanguage, getSettings, saveSettings }) {
+export function startHttpServer({ tunnel, host, port, token, publicDir, engine, link, firmware, onTip, onCode, onLanguage, getSettings, saveSettings }) {
   const clients = new Set();
   let lastMotion = null;
   let lastMotionSent = 0;
@@ -43,9 +45,19 @@ export function startHttpServer({ tunnel, host, port, token, publicDir, engine, 
   engine.on('change', sendSnapshot);
   link.on('change', sendSnapshot);
   engine.on('tip', (tip) => broadcast('tip', tip));
+  let firmwarePending = false;
+  firmware?.on('change', () => {
+    if (firmwarePending) return;
+    firmwarePending = true;
+    setTimeout(() => {
+      firmwarePending = false;
+      broadcast('firmware', firmware.status());
+    }, 100);
+  });
   const log = (level, message) => broadcast('log', { level, message, at: Date.now() });
   engine.on('log', log);
   link.on('log', log);
+  firmware?.on('log', log);
 
   link.on('motion', (m) => {
     lastMotion = m;
@@ -116,6 +128,11 @@ export function startHttpServer({ tunnel, host, port, token, publicDir, engine, 
         return send(res, result.errors.length ? 422 : 200, result);
       }
 
+      if (url.pathname.startsWith('/api/firmware') && firmware) {
+        if (!authorized(req, url)) return send(res, 401, { error: 'token' });
+        return await firmwareApi(req, res, url.pathname.slice('/api/firmware'.length), firmware);
+      }
+
       if (url.pathname.startsWith('/api/')) {
         if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
         if (!authorized(req, url)) return send(res, 401, { error: 'token' });
@@ -153,6 +170,45 @@ function motionData(motion, range, reversed) {
     velocityMmS: motion.velocity,
     phase: motion.phase,
   };
+}
+
+/**
+ * GET /api/firmware: what runs and the update's progress
+ * POST /api/firmware/check: looks up the latest release
+ * POST /api/firmware/install: installs the latest release (runs on, see GET)
+ * POST /api/firmware/upload: installs the image in the body (application/octet-stream)
+ */
+async function firmwareApi(req, res, action, firmware) {
+  if (action === '' && req.method === 'GET') return send(res, 200, firmware.status());
+  if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
+  // Errors are already translated (ossm/firmware.js)
+  const started = (promise) => {
+    promise.catch(() => {}); // reported in the status
+    send(res, 202, firmware.status());
+  };
+  try {
+    if (action === '/check') return send(res, 200, await firmware.check());
+    if (action === '/install') return started(firmware.installLatest());
+    if (action === '/upload') {
+      const image = await readRaw(req, MAX_FIRMWARE);
+      firmware.checkImage(image);
+      return started(firmware.install(image));
+    }
+    return send(res, 404, { error: 'unknown action' });
+  } catch (error) {
+    return send(res, 409, { error: error.message, ...firmware.status() });
+  }
+}
+
+async function readRaw(req, limit) {
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > limit) throw new Error(t('The file is too large'));
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
 }
 
 function send(res, status, body) {
