@@ -4,13 +4,14 @@
 // motor fault, restart).
 //
 // Follows ossm/crates/web-telemetry (protocol 2): handshake + ChaCha20-Poly1305,
-// hello/motion/state/status, control with a 6 digit code that is new at every
-// start, one controller, 2 s heartbeat that stops the machine, max 3 clients,
+// hello/motion/state/status, control with a 6 digit code that is kept across
+// restarts and can be changed by the controller (firmware 2.2.0), one controller, 2 s heartbeat that stops the machine, max 3 clients,
 // and firmware updates over WiFi (an image is checked like the firmware does,
 // then the machine "restarts into it" and reports its version).
 //
 //   node sim/virtual-ossm/server.js
-//   env: PORT=8090 HOST=127.0.0.1 OSSM_KEY=<43 chars> OSSM_CODE=<6 digits, else random per start>
+//   env: PORT=8090 HOST=127.0.0.1 OSSM_KEY=<43 chars> OSSM_CODE=<6 digits, fixed (can not be changed)>
+//        OSSM_FIRST_CODE=<6 digits the machine starts with, else random; kept across restarts>
 //        OSSM_ENGINE=auto|js OSSM_FIRMWARE_VERSION=2.1.0 OSSM_VARIANT=virtual
 
 import { createServer } from 'node:http';
@@ -30,8 +31,8 @@ const KEY_TEXT = process.env.OSSM_KEY ?? randomBytes(32).toString('base64url');
 const KEY = decodeKey(KEY_TEXT);
 if (!KEY) throw new Error('OSSM_KEY must be 43 base64url characters (32 bytes)');
 const FIXED_CODE = process.env.OSSM_CODE ?? null;
-// Code for the first start only (so the app can connect right away); restarts make a new one
-let firstCode = process.env.OSSM_FIRST_CODE ?? null;
+// The code the machine starts with (so the app can connect right away); kept across restarts
+const firstCode = process.env.OSSM_FIRST_CODE ?? null;
 const ENGINE = process.env.OSSM_ENGINE ?? 'auto';
 
 const UPDATE_INTERVAL_MS = 10;
@@ -75,8 +76,8 @@ function bootMachine() {
   firmware.rollBackAtBoot = false;
   machine.booted = false;
   machine.latest = null;
-  machine.code = FIXED_CODE ?? firstCode ?? String(randomInt(0, 1_000_000)).padStart(6, '0');
-  firstCode = null;
+  // Like the firmware's nvs record: made once, kept across restarts
+  machine.code = FIXED_CODE ?? machine.code ?? firstCode ?? String(randomInt(0, 1_000_000)).padStart(6, '0');
   machine.bootedAt = Date.now();
   const worker = new Worker(new URL('./machine-worker.js', import.meta.url), {
     workerData: { intervalMs: UPDATE_INTERVAL_MS, limits: LIMITS, engine: ENGINE },
@@ -221,7 +222,7 @@ function helloMessage() {
     minPosition: Number(process.env.OSSM_ADVERTISED_MIN_POSITION ?? LIMITS.minPosition),
     maxPosition: Number(process.env.OSSM_ADVERTISED_MAX_POSITION ?? LIMITS.maxPosition),
     maxVelocity: LIMITS.maxVelocity, maxAcceleration: LIMITS.maxAcceleration,
-    control: true, ...(machine.manual ? { manual: true } : {}), patterns: machine.patterns,
+    control: true, ...(machine.manual ? { manual: true } : {}), ...(FIXED_CODE ? {} : { codeChange: true }), patterns: machine.patterns,
     firmware: { version: firmware.version, variant: firmware.variant, update: true, capacity: FIRMWARE_CAPACITY, rolledBack: firmware.rolledBack },
   };
 }
@@ -276,6 +277,15 @@ async function handleMessage(session, text) {
         if (num(m[key]) !== undefined) command(key, m[key]);
       }
       return;
+    case 'code': {
+      const reply = (ok, reason) => send(session, ok ? { type: 'code', ok: true } : { type: 'code', ok: false, reason });
+      if (!/^\d{6}$/.test(String(m.code ?? ''))) return reply(false, 'invalid');
+      if (['moving', 'stopping'].includes(machine.latest?.motor)) return reply(false, 'moving');
+      if (FIXED_CODE) return reply(false, 'fixed');
+      machine.code = String(m.code);
+      log('info', 'control code changed by client {id}', { id: session.id });
+      return reply(true);
+    }
     case 'update': {
       const size = num(m.size);
       if (!Number.isInteger(size) || size < 1 || !/^[0-9a-f]{64}$/i.test(String(m.sha256))) {

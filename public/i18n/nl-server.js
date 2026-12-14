@@ -135,4 +135,10 @@ addDutch({
   'The OSSM did not answer': 'De OSSM antwoordde niet',
   'The OSSM refused the update ({reason})': 'De OSSM weigerde de update ({reason})',
   'The file is too large': 'Het bestand is te groot',
+  "control code of the OSSM changed": "controlecode van de OSSM gewijzigd",
+  "Stop the machine first: the code can not be changed while it moves": "Stop eerst de machine: de code kan niet gewijzigd worden terwijl hij beweegt",
+  "This OSSM was built with a fixed code, which can not be changed": "Deze OSSM is gebouwd met een vaste code, die niet gewijzigd kan worden",
+  "The OSSM could not store the code": "De OSSM kon de code niet opslaan",
+  "This firmware can not change the code (2.2.0 or newer can)": "Deze firmware kan de code niet wijzigen (2.2.0 of nieuwer wel)",
+  "The OSSM refused the code ({reason})": "De OSSM weigerde de code ({reason})",
 });

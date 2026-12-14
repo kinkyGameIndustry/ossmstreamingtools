@@ -82,7 +82,6 @@ addDutch({
   'Motor fault': 'Motorstoring',
   'Restart machine': 'Herstart machine',
   'Latency': 'Vertraging',
-  'A restart gives a new control code, just like the real firmware.': 'Herstart geeft een nieuwe controlecode, net als de echte firmware.',
   'starting…': 'opstarten…',
   'firmware core (WebAssembly)': 'firmware-kern (WebAssembly)',
   'JavaScript model (firmware WASM not built)': 'JavaScript-model (firmware-WASM niet gebouwd)',
@@ -115,4 +114,6 @@ addDutch({
   'firmware {version} did not start: going back to {previous}': 'firmware {version} startte niet: terug naar {previous}',
   'firmware updated to {version}, restarting': 'firmware bijgewerkt naar {version}, herstart',
   'Next firmware update fails': 'Volgende firmware-update mislukt',
+  "control code changed by client {id}": "controlecode gewijzigd door client {id}",
+  "The control code stays the same across a restart, like firmware 2.2.0.": "De controlecode blijft gelijk na een herstart, net als bij firmware 2.2.0.",
 });

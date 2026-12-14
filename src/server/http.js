@@ -23,7 +23,7 @@ const MAX_BODY = 64 * 1024;
 // A firmware update image is about 1.6 MB; the machine's slots hold 1.9 MB
 const MAX_FIRMWARE = 4 * 1024 * 1024;
 
-export function startHttpServer({ tunnel, host, port, token, publicDir, engine, link, firmware, onTip, onCode, onLanguage, getSettings, saveSettings }) {
+export function startHttpServer({ tunnel, host, port, token, publicDir, engine, link, firmware, onTip, onCode, onLanguage, getSettings, saveSettings, machineCode, onChangeCode }) {
   const clients = new Set();
   let lastMotion = null;
   let lastMotionSent = 0;
@@ -126,6 +126,15 @@ export function startHttpServer({ tunnel, host, port, token, publicDir, engine, 
         if (req.method !== 'POST') return send(res, 405, { error: 'GET or POST' });
         const result = await saveSettings(await readBody(req));
         return send(res, result.errors.length ? 422 : 200, result);
+      }
+
+      // GET: the code this app uses and whether it can change it; POST { code }: change it on the OSSM
+      if (url.pathname === '/api/machine-code' && machineCode) {
+        if (!authorized(req, url)) return send(res, 401, { error: 'token' });
+        if (req.method === 'GET') return send(res, 200, machineCode());
+        if (req.method !== 'POST') return send(res, 405, { error: 'GET or POST' });
+        const error = await onChangeCode((await readBody(req))?.code);
+        return send(res, error ? 409 : 200, error ? { error, ...machineCode() } : { ok: true, ...machineCode() });
       }
 
       if (url.pathname.startsWith('/api/firmware') && firmware) {

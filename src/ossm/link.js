@@ -228,6 +228,10 @@ export class OssmLink extends EventEmitter {
         // The answer to announceUpdate
         this.pendingUpdate?.(message);
         break;
+      case 'code':
+        // The answer to changeCode
+        this.pendingCode?.(message);
+        break;
       case 'error':
         this.emit('log', 'warn', t('machine: {message}', { message: message.message }));
         break;
@@ -296,6 +300,28 @@ export class OssmLink extends EventEmitter {
       this.pendingUpdate?.({ ok: false, reason: 'replaced' });
       this.pendingUpdate = finish;
       if (!this.info.inControl || !this.send({ type: 'update', size, sha256 })) finish({ ok: false, reason: 'not in control' });
+    });
+  }
+
+  /** Whether the machine lets the controlling client change the code (firmware 2.2.0+). */
+  canChangeCode() { return this.info.hello?.codeChange === true; }
+
+  /**
+   * Changes the machine's control code (kept across its restarts). Resolves
+   * with { ok: true } or { ok: false, reason }. On success this link uses it.
+   */
+  changeCode(code, timeoutMs = 5000) {
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => finish({ ok: false, reason: 'timeout' }), timeoutMs);
+      const finish = (answer) => {
+        clearTimeout(timer);
+        if (this.pendingCode === finish) this.pendingCode = null;
+        if (answer.ok) this.code = String(code);
+        resolve(answer);
+      };
+      this.pendingCode?.({ ok: false, reason: 'replaced' });
+      this.pendingCode = finish;
+      if (!this.info.inControl || !this.send({ type: 'code', code: String(code) })) finish({ ok: false, reason: 'not in control' });
     });
   }
 

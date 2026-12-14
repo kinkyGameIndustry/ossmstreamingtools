@@ -15,6 +15,7 @@ const groups = [
     ['overlay', 'OBS overlay', 'M3 4h18v13H3zM12 17v3m-4 0h8'],
   ]],
   ['General', [
+    ['code', 'Control code', 'M8 11V7a4 4 0 0 1 8 0v4M5 11h14v10H5zM12 15v2'],
     ['firmware', 'OSSM firmware', 'M7 7h10v10H7zM10 10h4v4h-4zM9 3v4m6-4v4M9 17v4m6-4v4M3 9h4m-4 6h4m10-6h4m-4 6h4'],
     ['language', 'Language', 'M3 5h10M8 3v2m3 0q-1 6-7 10m2-6q2 4 7 6M12 21l4.5-10 4.5 10m-7.2-4h5.4'],
   ]],

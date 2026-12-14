@@ -49,7 +49,7 @@ section .safety { background: var(--accent-soft); border: none; margin-bottom: 1
 }
 
 /* OSSM firmware */
-#page-firmware [hidden] { display: none !important; }
+#page-firmware [hidden], #page-code [hidden] { display: none !important; }
 .fw-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 6px 0 10px; }
 .fw-facts dt { color: var(--muted); }
 .fw-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
@@ -64,3 +64,5 @@ section .safety { background: var(--accent-soft); border: none; margin-bottom: 1
 .fw-file { margin: 12px 0; }
 .fw-file summary { cursor: pointer; color: var(--accent); }
 .fw-safety { padding-left: 20px; margin: 12px 0 0; }
+#code-status[data-kind=err] { color: var(--bad); }
+#code-status[data-kind=ok] { color: var(--ok); }
