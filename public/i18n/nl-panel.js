@@ -24,7 +24,6 @@ addDutch({
   'Speed / depth / stroke': 'Snelheid / diepte / slag',
   'Control code': 'Controlecode',
   'Set code': 'Instellen',
-  'The code is new every time the machine starts (QR code on the M5 remote).': 'De code is nieuw bij elke start van de machine (QR-code op de M5-remote).',
   'Now active': 'Nu actief',
   'No active tip': 'Geen actieve tip',
   'Queue': 'Wachtrij',
@@ -49,7 +48,6 @@ addDutch({
   'Tips are kept and timers are stopped. Press START to continue.': 'Tips worden bewaard en timers staan stil. Druk op START om verder te gaan.',
   'The motor is off. START calibrates again and starts gently.': 'De motor is uit. START kalibreert opnieuw en begint rustig.',
   'The machine stopped by itself. Once the connection is back: START.': 'De machine is zelf gestopt. Na herstel van de verbinding: START.',
-  'Set the control code (new every time the machine starts).': 'Stel de controlecode in (nieuw bij elke start van de machine).',
   'Paused on the remote. Press START here to continue (or resume on the remote if that is enabled in the settings).': 'Gepauzeerd via de remote. Druk hier op START om verder te gaan (of hervat op de remote als dat in de instellingen aan staat).',
   'Stopped on the remote. Press START here to continue.': 'Gestopt via de remote. Druk hier op START om verder te gaan.',
   'The machine reports a fault and must be restarted.': 'De machine meldt een storing en moet herstart worden.',
@@ -180,4 +178,6 @@ addDutch({
   'by {user}': 'door {user}',
   'Next: {name}': 'Volgende: {name}',
   'Wait until the firmware update is finished, then press START.': 'Wacht tot de firmware-update klaar is en druk dan op START.',
+  "Firmware 2.2.0 and later keeps its code; change it under Settings → Control code. Older firmware makes a new one at every start.": "Firmware 2.2.0 en nieuwer houdt zijn code; wijzig hem onder Instellingen → Controlecode. Oudere firmware maakt bij elke start een nieuwe.",
+  "Set the control code (Settings → Control code; older firmware makes a new one at every start).": "Stel de controlecode in (Instellingen → Controlecode; oudere firmware maakt bij elke start een nieuwe).",
 });

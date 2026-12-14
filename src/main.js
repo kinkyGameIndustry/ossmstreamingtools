@@ -40,6 +40,20 @@ async function loadConfig(path) {
   return config;
 }
 
+/** The machine's reasons for not changing the code (web-telemetry `code` message). */
+function codeRefusal(reason) {
+  const texts = {
+    invalid: 'the control code is 6 digits',
+    moving: 'Stop the machine first: the code can not be changed while it moves',
+    fixed: 'This OSSM was built with a fixed code, which can not be changed',
+    store_failed: 'The OSSM could not store the code',
+    unavailable: 'This firmware can not change the code (2.2.0 or newer can)',
+    timeout: 'The OSSM did not answer',
+    'not in control': 'No control over the machine (control code?)',
+  };
+  return t(texts[reason] ?? 'The OSSM refused the code ({reason})', { reason });
+}
+
 function log(level, message) {
   const time = new Date().toLocaleTimeString();
   (level === 'error' ? console.error : console.log)(`${time} [${level}] ${message}`);
@@ -160,6 +174,24 @@ async function main() {
     onCode: (code) => {
       if (!/^\d{6}$/.test(String(code ?? ''))) return 'the control code is 6 digits';
       link.setCode(code);
+      // Firmware 2.2.0+ keeps its code across restarts: remember it
+      config.ossm = { ...config.ossm, code: String(code) };
+      writeConfig().catch((error) => log('error', error.message));
+      return null;
+    },
+    machineCode: () => ({
+      code: link.code,
+      inControl: link.info.inControl,
+      connected: link.info.connected,
+      canChange: link.canChangeCode(),
+    }),
+    onChangeCode: async (code) => {
+      if (!/^\d{6}$/.test(String(code ?? ''))) return t('the control code is 6 digits');
+      const answer = await link.changeCode(String(code));
+      if (!answer.ok) return codeRefusal(answer.reason);
+      config.ossm = { ...config.ossm, code: String(code) };
+      await writeConfig();
+      log('info', t('control code of the OSSM changed'));
       return null;
     },
   });

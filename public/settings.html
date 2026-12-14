@@ -193,6 +193,23 @@
     <div id="overlay"></div>
   </section>
 
+  <section class="card" id="page-code" hidden>
+    <h2 data-i18n>Control code</h2>
+    <p class="intro" data-i18n>The OSSM only takes commands from an app that knows its six-digit control code. Firmware 2.2.0 and later keeps the code across restarts and updates, so you set it here once.</p>
+    <dl id="code-facts" class="fw-facts"></dl>
+    <div class="fw-actions">
+      <input id="code-new" type="text" inputmode="numeric" maxlength="6" placeholder="6 digits" data-i18n-attr="placeholder" autocomplete="off" style="width:9em">
+      <button id="code-random" data-i18n>Random</button>
+      <button id="code-change" class="primary" disabled data-i18n>Change on the OSSM</button>
+    </div>
+    <p id="code-status" class="hint" role="status"></p>
+    <ul class="hint fw-safety">
+      <li data-i18n>The machine must stand still. The new code is stored on the OSSM and in this app.</li>
+      <li data-i18n>The viewer on ossm.local and other apps need the new code too.</li>
+      <li data-i18n>Older firmware makes a new code at every start: enter that one in the control panel.</li>
+    </ul>
+  </section>
+
   <section class="card" id="page-firmware" hidden>
     <h2 data-i18n>OSSM firmware</h2>
     <p class="intro" data-i18n>Update the firmware of your OSSM over WiFi. The update comes from the releases of the OSSM fork this app is made for.</p>
@@ -249,6 +266,7 @@
   import { setupDepthPreview } from './depth-preview.js';
   import { setupNavigation } from './settings-nav.js';
   import { setupFirmware } from './firmware.js';
+  import { setupMachineCode } from './machine-code.js';
 
   initLang();
   const $ = (id) => document.getElementById(id);
@@ -259,6 +277,7 @@
   $('back').href = `panel.html#token=${encodeURIComponent(token)}`;
   const showError = setupNavigation(stop);
   setupFirmware();
+  setupMachineCode();
   let saved = null;      // last saved settings
   let s = null;          // settings being edited
   let patterns = [];

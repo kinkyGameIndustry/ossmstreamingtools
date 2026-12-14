@@ -244,14 +244,27 @@ test('a WiFi drop holds the app; it reconnects but does not restart the machine'
   assert.notEqual(m().machine.engine, 'playing');
 });
 
-test('a machine restart needs the new control code', async () => {
+const machineCode = (code) => post(`${APP}/api/machine-code`, code === undefined ? undefined : { code }, { 'x-token': SIM.appToken });
+
+test('a machine restart keeps the control code, and the app can change it', async () => {
   await machine('restart');
-  await waitFor('new code', () => m().booted && m().code !== SIM.firstCode, 15000);
-  await waitFor('refused with the old code', () => s().machine.connected && s().machine.authError === 'code', 15000);
-  assert.equal(s().machine.inControl, false);
-  await app('code', { code: m().code });
-  await waitFor('in control with the new code', () => s().machine.inControl);
+  await waitFor('restarted', () => !m().booted, 5000).catch(() => {});
+  await waitFor('back in control with the same code', () => m().booted && s().machine.connected && s().machine.inControl, 15000);
+  assert.equal(m().code, SIM.firstCode);
   assert.ok(s().hold);
+
+  const changed = await machineCode('271828');
+  assert.equal(changed.ok, true, changed.error);
+  await waitFor('the machine page shows the new code', () => m().code === '271828', 2000);
+  assert.equal(changed.code, '271828', 'the app uses the new code');
+  assert.match((await machineCode('12ab56')).error, /6 digits/);
+
+  await machine('restart');
+  await waitFor('restarted', () => !m().booted, 5000).catch(() => {});
+  await waitFor('in control after a restart with the changed code', () => m().booted && s().machine.inControl, 15000);
+  assert.equal(m().code, '271828');
+
+  assert.equal((await machineCode(SIM.firstCode)).ok, true);
 });
 
 test('a motor fault holds the app and START is refused', async () => {
