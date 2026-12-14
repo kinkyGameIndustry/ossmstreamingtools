@@ -31,7 +31,7 @@ if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0
 fi
 
 print ''
-msg 'OSSM Tip Control · Test with real OSSM' 'OSSM Tip Control · Testen met echte OSSM'
+msg 'OST Emulation: real OSSM with emulated test tips' 'OST Emulation: echte OSSM met nagebootste testtips'
 msg 'Test dashboard: http://127.0.0.1:8091/' 'Testdashboard: http://127.0.0.1:8091/'
 msg 'Panel: http://127.0.0.1:4848/panel.html#token=sim' 'Paneel: http://127.0.0.1:4848/panel.html#token=sim'
 msg 'The machine can move when you use the depth test or START.' 'De machine kan bewegen wanneer je de dieptetest of START gebruikt.'

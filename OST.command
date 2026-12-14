@@ -22,6 +22,6 @@ if [[ ! -f config.json ]]; then
   msg 'First start: the app creates config.json in the project folder.' 'Eerste start: de app maakt config.json aan in de projectmap.'
   msg 'Enter your machine'\''s url, key and code under "ossm" in that file, then start again.' 'Vul in dat bestand onder "ossm" de url, key en code van je machine in en start opnieuw.'
 fi
-print 'OSSM Tip Control · Live'
+msg 'OST · Live: real OSSM and real tips' 'OST · Live: echte OSSM en echte tips'
 msg 'Open the Panel link shown below. Press Ctrl+C to quit the app.' 'Open de Panel-link hieronder. Met Ctrl+C sluit je de app af.'
 exec node ./src/main.js
