@@ -1,8 +1,6 @@
 // Shared by settings and the self-contained viewer page. Previewing never sends input.
 // Markup per pattern: .pattern-option > button.pattern-info[data-pattern-name] + .pattern-tip.
-// Texts are translated with globalThis.i18n.t (set by i18n.js) each time a tip opens.
 (() => {
-  const t = (text) => globalThis.i18n?.t(text) ?? text;
   let active;
   function close() {
     active?.querySelector('.pattern-info').setAttribute('aria-expanded', 'false');
@@ -21,7 +19,7 @@
     if (!tip.dataset.ready) {
       tip.dataset.ready = 'true';
       const title = document.createElement('strong');
-      title.textContent = button.dataset.patternName ?? button.getAttribute('aria-label').replace(/^(Voorbeeld van|Preview of) /, '');
+      title.textContent = button.dataset.patternName ?? button.getAttribute('aria-label').replace(/^Preview of /, '');
       tip.prepend(title);
       const svg = tip.querySelector('svg');
       if (svg) {
@@ -30,7 +28,7 @@
         const machine = document.createElementNS(ns, 'svg');
         machine.setAttribute('viewBox', '0 0 220 54');
         machine.setAttribute('role', 'img');
-        machine.dataset.helpLabel = 'Preview of the machine\'s motion';
+        machine.setAttribute('aria-label', "Preview of the machine's motion");
         const rail = document.createElementNS(ns, 'rect');
         for (const [key, value] of Object.entries({ x: 8, y: 22, width: 204, height: 10, rx: 5, fill: 'currentColor', opacity: '.15' })) rail.setAttribute(key, value);
         const housing = document.createElementNS(ns, 'rect');
@@ -58,10 +56,10 @@
         machine.append(rail, housing, rod, carriage);
         svg.before(machine);
         const caption = document.createElement('small');
-        caption.dataset.helpText = '5-second preview · right is deeper';
+        caption.textContent = '5-second preview · right is deeper';
         machine.after(caption);
         const axis = document.createElement('small');
-        axis.dataset.helpText = '0 – 5 s · Higher means deeper';
+        axis.textContent = '0 – 5 s · Higher means deeper';
         svg.after(axis);
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
           const circle = document.createElementNS(svg.namespaceURI, 'circle');
@@ -77,8 +75,6 @@
         }
       }
     }
-    for (const el of tip.querySelectorAll('[data-help-text]')) el.textContent = t(el.dataset.helpText);
-    for (const el of tip.querySelectorAll('[data-help-label]')) el.setAttribute('aria-label', t(el.dataset.helpLabel));
     tip.showPopover();
     const rect = button.getBoundingClientRect();
     tip.style.left = Math.max(10, Math.min(innerWidth - tip.offsetWidth - 10, rect.left + rect.width / 2 - tip.offsetWidth / 2)) + 'px';

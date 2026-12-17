@@ -1,5 +1,3 @@
-import { t } from './i18n.js';
-
 const groups = [
   ['Machine', [
     ['comfort', 'Comfort limits', 'M12 3 4 6v5q0 6 8 10 8-4 8-10V6Z M9 12l2 2 4-5'],
@@ -17,7 +15,6 @@ const groups = [
   ['General', [
     ['code', 'Control code', 'M8 11V7a4 4 0 0 1 8 0v4M5 11h14v10H5zM12 15v2'],
     ['firmware', 'OSSM firmware', 'M7 7h10v10H7zM10 10h4v4h-4zM9 3v4m6-4v4M9 17v4m6-4v4M3 9h4m-4 6h4m10-6h4m-4 6h4'],
-    ['language', 'Language', 'M3 5h10M8 3v2m3 0q-1 6-7 10m2-6q2 4 7 6M12 21l4.5-10 4.5 10m-7.2-4h5.4'],
   ]],
 ];
 
@@ -41,13 +38,13 @@ export function setupNavigation(stopPreview) {
     history.replaceState(null, '', url);
     window.scrollTo(0, 0);
   }
-  const texts = []; // [element, English text, property]
   for (const [title, items] of groups) {
     const label = document.createElement('strong');
     nav.append(label);
     const group = document.createElement('optgroup');
     picker.append(group);
-    texts.push([label, title, 'textContent'], [group, title, 'label']);
+    label.textContent = title;
+    group.label = title;
     for (const [key, name, icon] of items) {
       const section = document.getElementById('page-' + key);
       const button = document.createElement('button');
@@ -55,32 +52,26 @@ export function setupNavigation(stopPreview) {
       button.setAttribute('aria-controls', section.id);
       button.onclick = () => select(key);
       nav.append(button);
-      const option = new Option('', key);
+      const option = new Option(name, key);
       group.append(option);
-      texts.push([button.lastChild, name, 'textContent'], [option, name, 'textContent']);
+      button.lastChild.textContent = name;
       pages.set(key, { section, button });
     }
   }
-  const translate = () => {
-    for (const [element, text, property] of texts) element[property] = t(text);
-    nav.setAttribute('aria-label', t('Settings'));
-    picker.setAttribute('aria-label', t('Category'));
-  };
-  translate();
-  addEventListener('langchange', translate);
+  nav.setAttribute('aria-label', 'Settings');
+  picker.setAttribute('aria-label', 'Category');
   picker.onchange = () => select(picker.value);
   const initial = new URLSearchParams(location.search).get('section');
   select(pages.has(initial) ? initial : 'comfort');
 
-  // Validation messages come from the server in its language, English or Dutch.
   return function showError(message) {
-    if (/^(Tipmenu|Tip menu)/i.test(message)) {
+    if (/^Tip menu/i.test(message)) {
       select('tips');
-      const index = Number(message.match(/(?:regel|row|line|item) (\d+)/i)?.[1]) - 1;
+      const index = Number(message.match(/(?:row|line|item) (\d+)/i)?.[1]) - 1;
       const item = document.getElementById('menu').children[index];
       if (item) { item.open = true; item.scrollIntoView({ block: 'center' }); }
-    } else if (/^(Goal|Doel)/i.test(message)) select('goals');
-    else if (/^(Rustpatroon|Idle pattern)/i.test(message)) select('behavior');
+    } else if (/^Goal/i.test(message)) select('goals');
+    else if (/^Idle pattern/i.test(message)) select('behavior');
     else if (/^Comfort/i.test(message)) select('comfort');
   };
 }

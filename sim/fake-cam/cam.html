@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title data-i18n>Fake cam site</title>
+<title>Fake cam site</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   :root {
@@ -27,55 +27,50 @@
   input { width: 7em; }
   #log { max-height: 200px; overflow: auto; font: 12px/1.4 ui-monospace, monospace; list-style: none; padding: 0; margin: 0; }
   label { display: inline-flex; align-items: center; gap: 6px; }
-  .lang-switch { display: inline-flex; gap: 2px; }
-  .lang-switch button { padding: 2px 7px; font-size: 12px; border-radius: 6px; }
-  .lang-switch button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 </style>
 </head>
 <body>
 <main>
   <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-    <h1 data-i18n>Fake cam site: viewers</h1>
-    <span style="display:inline-flex;align-items:center;gap:10px"><span id="status" class="muted">…</span><span id="lang"></span></span>
+    <h1>Fake cam site: viewers</h1>
+    <span style="display:inline-flex;align-items:center;gap:10px"><span id="status" class="muted">…</span></span>
   </div>
 
   <div class="grid">
     <div class="card">
-      <h2 data-i18n>Tipping</h2>
+      <h2>Tipping</h2>
       <div class="buttons" style="margin-bottom:8px">
         <select id="site">
           <option value="chaturbate">Chaturbate (Events API)</option>
-          <option value="stripchat" data-i18n>Stripchat (via extension route)</option>
+          <option value="stripchat">Stripchat (via extension route)</option>
         </select>
         <select id="user"></select>
-        <label><input id="anon" type="checkbox" style="width:auto"> <span data-i18n>anonymous</span></label>
+        <label><input id="anon" type="checkbox" style="width:auto"> <span>anonymous</span></label>
       </div>
       <div class="buttons" id="amounts"></div>
       <form id="custom" class="buttons" style="margin-top:8px">
-        <input id="amount" type="number" min="1" placeholder="Tokens" data-i18n-attr="placeholder">
+        <input id="amount" type="number" min="1" placeholder="Tokens">
         <button class="tip">Tip</button>
       </form>
     </div>
 
     <div class="card">
-      <h2 data-i18n>Simulate a busy room</h2>
+      <h2>Simulate a busy room</h2>
       <div class="buttons">
-        <button id="burst" data-i18n>Burst: 10 tips</button>
+        <button id="burst">Burst: 10 tips</button>
         <button id="bot">Tip bot on</button>
-        <label><span data-i18n>tips/min</span> <input id="rate" type="number" min="1" max="600" value="12"></label>
+        <label><span>tips/min</span> <input id="rate" type="number" min="1" max="600" value="12"></label>
       </div>
-      <h2 style="margin-top:12px" data-i18n>Outage</h2>
+      <h2 style="margin-top:12px">Outage</h2>
       <div class="buttons"><button id="down">Events API off</button></div>
     </div>
   </div>
 
-  <div class="card"><h2 data-i18n>Log</h2><ul id="log"></ul></div>
+  <div class="card"><h2>Log</h2><ul id="log"></ul></div>
 </main>
 <script type="module">
-  import { initLang, languageSwitch, t } from '/i18n.js';
-  import '/i18n/nl-sim.js';
+  import { formatMessage } from '/messages.js';
 
-  initLang({ browser: true });
   const $ = (id) => document.getElementById(id);
   const post = async (action, body) => {
     const r = await fetch(`/sim/${action}`, { method: 'POST', body: body ? JSON.stringify(body) : undefined });
@@ -94,34 +89,25 @@
   $('bot').onclick = () => post('bot', { running: !status?.bot.running, perMinute: Number($('rate').value) });
   $('down').onclick = () => post('site-down', { down: !status?.siteDown });
 
-  // Log entries keep their English template, so a language switch can redo them
-  const logEntries = [];
-  const logLine = (l) => `${new Date(l.at).toLocaleTimeString()} ${t(l.text ?? l.message, l.params)}`;
+  const logLine = (l) => `${new Date(l.at).toLocaleTimeString('en')} ${l.message}`;
   function addLog(entry) {
     const l = { at: Date.now(), ...entry };
-    logEntries.unshift(l);
-    logEntries.length = Math.min(logEntries.length, 150);
     const li = document.createElement('li');
     li.textContent = logLine(l);
     $('log').prepend(li);
     while ($('log').children.length > 150) $('log').lastChild.remove();
   }
-  function renderLog() {
-    $('log').replaceChildren(...logEntries.map((l) => Object.assign(document.createElement('li'), { textContent: logLine(l) })));
-  }
 
   function renderStatus() {
     if (!status) return;
-    $('bot').textContent = status.bot.running ? t('Tip bot off ({rate}/min)', { rate: status.bot.perMinute }) : t('Tip bot on');
-    $('down').textContent = status.siteDown ? t('Events API back on') : t('Events API off');
-    $('status').textContent = t('{count} tips · app {listening}{down}', {
+    $('bot').textContent = status.bot.running ? formatMessage('Tip bot off ({rate}/min)', { rate: status.bot.perMinute }) : 'Tip bot on';
+    $('down').textContent = status.siteDown ? 'Events API back on' : 'Events API off';
+    $('status').textContent = formatMessage('{count} tips · app {listening}{down}', {
       count: status.events,
-      listening: status.polling ? t('listening') : t('not listening'),
-      down: status.siteDown ? t(' · API off') : '',
+      listening: status.polling ? 'listening' : 'not listening',
+      down: status.siteDown ? ' · API off' : '',
     });
   }
-  $('lang').append(languageSwitch());
-  window.addEventListener('langchange', () => { renderStatus(); renderLog(); });
 
   const events = new EventSource('/sim/events');
   events.addEventListener('status', (e) => {

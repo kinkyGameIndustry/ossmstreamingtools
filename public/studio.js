@@ -1,40 +1,35 @@
 import { token } from './client.js';
-import { t, translatePage } from './i18n.js';
-import './i18n/nl-panel.js';
 
 const source = document.getElementById('obs-source');
 source.innerHTML = `
-  <label for="obs-url" data-i18n>URL for OBS · Browser source</label>
-  <p data-i18n>In OBS, add a source of the type <strong>Browser</strong>. Paste the full URL and set the size to <strong>1920 × 1080</strong>.</p>
+  <label for="obs-url">URL for OBS · Browser source</label>
+  <p>In OBS, add a source of the type <strong>Browser</strong>. Paste the full URL and set the size to <strong>1920 × 1080</strong>.</p>
   <div class="small-buttons">
     <textarea id="obs-url" readonly rows="2" spellcheck="false" aria-describedby="obs-note"></textarea>
-    <button class="primary" id="obs-copy" data-i18n>Copy OBS URL</button>
+    <button class="primary" id="obs-copy">Copy OBS URL</button>
   </div>
-  <p id="obs-note" data-i18n>Private · This URL contains your access code. Never share it with viewers.</p>
+  <p id="obs-note">Private · This URL contains your access code. Never share it with viewers.</p>
   <span role="status" id="obs-feedback"></span>`;
-translatePage(source);
 const field = document.getElementById('obs-url');
 const copy = document.getElementById('obs-copy');
 const feedback = document.getElementById('obs-feedback');
 const url = new URL('/overlay.html', location.origin);
 url.hash = new URLSearchParams({ token });
-const showUrl = () => { field.value = token ? url.href : t('Open the panel via the link from the terminal.'); };
-showUrl();
-window.addEventListener('langchange', () => { showUrl(); feedback.textContent = ''; });
+field.value = token ? url.href : 'Open the panel via the link from the terminal.';
 field.onclick = () => field.select();
 copy.disabled = !token;
 copy.onclick = async () => {
   try {
     await navigator.clipboard.writeText(field.value);
-    feedback.textContent = t('Copied. Paste the URL into OBS.');
+    feedback.textContent = 'Copied. Paste the URL into OBS.';
   } catch {
     field.focus();
     field.select();
-    feedback.textContent = t('The URL is selected. Copy with ⌘C or Ctrl+C.');
+    feedback.textContent = 'The URL is selected. Copy with ⌘C or Ctrl+C.';
   }
 };
 
-// Help texts shown after hovering a button for two seconds (English keys, translated when shown).
+// Help texts shown after hovering a button for two seconds.
 const descriptions = {
   'btn-pause': 'Pauses the machine and the timers. New tips keep coming in. Shortcut outside input fields: space.',
   'btn-stop': 'Turns the motor off. On the next start the machine calibrates again. Shortcut outside input fields: Esc.',
@@ -64,17 +59,16 @@ const descriptions = {
 };
 
 function describe(button) {
-  if (button.id === 'share-toggle') return t(button.classList.contains('primary')
+  if (button.id === 'share-toggle') return button.classList.contains('primary')
     ? 'Make the viewer server temporarily reachable via Cloudflare. Your panel stays local.'
-    : 'Close the temporary connection and revoke all approved viewer links.');
-  if (button.hasAttribute('data-tokens') || button.closest('#tip-form')) return t('Simulates a tip without payment. This can move the real machine.');
-  if (button.closest('#code-form')) return t('Requests control with the six-digit code of the current machine start.');
-  if (button.hasAttribute('data-copy')) return t('Copies a personal link. Only send it to the right viewer.');
-  if (button.matches('.remove')) return t('Removes this item. Save to apply the change.');
-  if (button.value === 'cancel') return t('Closes this window without starting.');
-  if (button.value === 'confirm') return t('Confirms the start. The machine can move right away.');
-  const help = descriptions[button.id || button.dataset.c || button.getAttribute('aria-controls')];
-  return help && t(help);
+    : 'Close the temporary connection and revoke all approved viewer links.';
+  if (button.hasAttribute('data-tokens') || button.closest('#tip-form')) return 'Simulates a tip without payment. This can move the real machine.';
+  if (button.closest('#code-form')) return 'Requests control with the six-digit code of the current machine start.';
+  if (button.hasAttribute('data-copy')) return 'Copies a personal link. Only send it to the right viewer.';
+  if (button.matches('.remove')) return 'Removes this item. Save to apply the change.';
+  if (button.value === 'cancel') return 'Closes this window without starting.';
+  if (button.value === 'confirm') return 'Confirms the start. The machine can move right away.';
+  return descriptions[button.id || button.dataset.c || button.getAttribute('aria-controls')];
 }
 
 const tip = document.createElement('div');

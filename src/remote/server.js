@@ -6,26 +6,20 @@
 //   POST /c/<token>/claim   {secret?}     open the link (first device wins) -> {secret}
 //   GET  /c/<token>/events?secret=…       live view + machine motion (Server-Sent Events)
 //   POST /c/<token>/input   {secret, pattern?, speed?, depth?, stroke?, drag?}
-//
-// POST bodies may carry the viewer's `lang` ('en' | 'nl'); error texts are
-// translated into it (English by default).
 
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { motionRange, orientDepth } from '../ossm/link.js';
-import { t, normalizeLang, DEFAULT_LANGUAGE } from '../i18n.js';
-import '../../public/i18n/nl-viewer.js';
+import { formatMessage } from '../../public/messages.js';
 
 const MAX_BODY = 2048;
 const VIEW_INTERVAL_MS = 250;
 const MOTION_INTERVAL_MS = 50;
 const PUBLIC = new URL('../../public/', import.meta.url);
 
-// The control page loads no scripts from elsewhere (strict CSP): the language
-// core, its Dutch texts and the pattern previews are inlined. Module syntax is
-// stripped so they run as one classic script.
-const asClassic = (source) => source.replace(/^import\b.*$/gm, '').replace(/^export /gm, '');
+// The control page loads no scripts from elsewhere (strict CSP): the message
+// formatter and pattern previews are inlined as a classic script.
 const readPublic = (path) => readFile(new URL(path, PUBLIC), 'utf8');
 
 export function startRemoteServer({ host, port, pagePath, engine, link, log }) {
@@ -67,9 +61,7 @@ export function startRemoteServer({ host, port, pagePath, engine, link, log }) {
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     const match = /^\/c\/([A-Za-z0-9_-]{16,64})(\/(claim|events|input|poll))?\/?$/.exec(url.pathname);
-    // The viewer's language, from the body (read further on) or the query
-    const lang = () => normalizeLang(req.body?.lang ?? url.searchParams.get('lang')) ?? DEFAULT_LANGUAGE;
-    const error = (text) => ({ error: t(text, null, lang()) });
+    const error = (text) => ({ error: text });
     try {
       if (!match) return send(res, 404, error('Not found'));
       const [, tokenValue, , route] = match;
@@ -78,13 +70,11 @@ export function startRemoteServer({ host, port, pagePath, engine, link, log }) {
       if (!route) {
         if (req.method !== 'GET') return send(res, 405, { error: 'GET' });
         const nonce = randomBytes(16).toString('base64');
-        const [page, i18n, viewerTexts, patternTexts, help] = await Promise.all([
-          readFile(pagePath, 'utf8'), readPublic('i18n.js'), readPublic('i18n/nl-viewer.js'),
-          readPublic('i18n/nl-patterns.js').catch(() => ''), readPublic('pattern-help.js'),
+        const [page, messages, help] = await Promise.all([
+          readFile(pagePath, 'utf8'), readPublic('messages.js'), readPublic('pattern-help.js'),
         ]);
-        const inlined = [i18n, viewerTexts, patternTexts].map(asClassic).join('\n');
         // Replacement functions: a '$' in the sources must stay literal
-        const html = page.replace('/*__I18N__*/', () => inlined)
+        const html = page.replace('/*__MESSAGES__*/', () => messages.replace(/^export /gm, ''))
           .replace('/*__PATTERN_HELP__*/', () => help).replaceAll('__NONCE__', nonce);
         res.writeHead(200, {
           'content-type': 'text/html; charset=utf-8',
@@ -146,7 +136,7 @@ export function startRemoteServer({ host, port, pagePath, engine, link, log }) {
         return send(res, problem ? 409 : 200, problem ? error(problem) : { ok: true });
       }
     } catch (failure) {
-      log?.('error', t('control server: {message}', { message: failure.message }));
+      log?.('error', formatMessage('control server: {message}', { message: failure.message }));
       send(res, 500, error('Error'));
     }
   });

@@ -1,10 +1,8 @@
 import { connect, post, token } from './client.js';
-import { t, getLang } from './i18n.js';
 
 const RENEW_MS = 350;
-const locale = () => getLang() === 'nl' ? 'nl-BE' : 'en';
-const millimetres = { format: (n) => n.toLocaleString(locale(), { maximumFractionDigits: 1 }) };
-const percent = { format: (n) => n.toLocaleString(locale(), { style: 'percent', maximumFractionDigits: 1 }) };
+const millimetres = { format: (n) => n.toLocaleString('en', { maximumFractionDigits: 1 }) };
+const percent = { format: (n) => n.toLocaleString('en', { style: 'percent', maximumFractionDigits: 1 }) };
 const clamp = (n) => Math.min(1, Math.max(0, n));
 
 export function setupDepthPreview(onChange) {
@@ -29,10 +27,10 @@ export function setupDepthPreview(onChange) {
   let error = '';
 
   const showLoading = () => {
-    for (const { button, name } of endpoints) button.textContent = `${t(name)} —`;
-    $('depth-target').textContent = t('Target —');
-    $('depth-position').textContent = t('OSSM position —');
-    $('depth-status').textContent = t('Loading machine data…');
+    for (const { button, name } of endpoints) button.textContent = `${name} —`;
+    $('depth-target').textContent = 'Target —';
+    $('depth-position').textContent = 'OSSM position —';
+    $('depth-status').textContent = 'Loading machine data…';
   };
   showLoading();
 
@@ -49,7 +47,7 @@ export function setupDepthPreview(onChange) {
       range.dataset.selected = String(active);
       range.setAttribute('aria-valuetext', value);
       button.setAttribute('aria-pressed', String(active));
-      button.textContent = `${t(name)} ${value}`;
+      button.textContent = `${name} ${value}`;
     }
     render();
   }
@@ -68,17 +66,17 @@ export function setupDepthPreview(onChange) {
     if (at !== null) actual.style.left = `${at * 100}%`;
 
     const targetMm = hasRange && depth !== null ? min + inDepthDirection(depth) * (max - min) : null;
-    $('depth-target').textContent = depth === null ? t('Target —')
-      : `${t('Target')} ${percent.format(depth)}${targetMm === null ? '' : ` · ${millimetres.format(targetMm)} mm`}`;
-    $('depth-position').textContent = at === null ? t('OSSM position —')
-      : `${t('OSSM position')} ${percent.format(at)} · ${millimetres.format(position)} mm`;
+    $('depth-target').textContent = depth === null ? 'Target —'
+      : `Target ${percent.format(depth)}${targetMm === null ? '' : ` · ${millimetres.format(targetMm)} mm`}`;
+    $('depth-position').textContent = at === null ? 'OSSM position —'
+      : `OSSM position ${percent.format(at)} · ${millimetres.format(position)} mm`;
 
     const firmwareTarget = $('depth-firmware-target');
     const firmwareTargetMm = motion?.targetMm;
     firmwareTarget.hidden = !id || preview?.stage !== 'moving' || !positionIsKnown
       || targetMm === null || !Number.isFinite(firmwareTargetMm) || Math.abs(targetMm - firmwareTargetMm) <= 0.5;
     if (!firmwareTarget.hidden) {
-      firmwareTarget.textContent = `${t('Firmware target')} ${percent.format(depthAt(firmwareTargetMm))} · ${millimetres.format(firmwareTargetMm)} mm`;
+      firmwareTarget.textContent = `Firmware target ${percent.format(depthAt(firmwareTargetMm))} · ${millimetres.format(firmwareTargetMm)} mm`;
     }
 
     const otherTab = preview && preview.id !== id;
@@ -94,11 +92,11 @@ export function setupDepthPreview(onChange) {
       homing: 'The OSSM is calibrating.',
       moving: arrived ? 'Target reached according to the OSSM telemetry.' : 'The OSSM is moving to the chosen point.',
     }[preview?.stage];
-    const status = t(error || (id ? stage ?? 'Starting depth test…'
+    const status = error || (id ? stage ?? 'Starting depth test…'
       : otherTab ? 'The depth test is on in another window.'
       : !loaded ? 'Loading settings…'
       : canStart() ? 'Depth test off.'
-      : 'Connect the OSSM and take control to test.'));
+      : 'Connect the OSSM and take control to test.');
     if ($('depth-status').textContent !== status) $('depth-status').textContent = status;
   }
 
@@ -189,7 +187,6 @@ export function setupDepthPreview(onChange) {
     };
   }
   addEventListener('pagehide', stop);
-  addEventListener('langchange', () => (loaded ? renderRange() : machine ? render() : showLoading()));
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
   connect({
     snapshot(snapshot) {

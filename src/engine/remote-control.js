@@ -14,8 +14,7 @@
 
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { describePatterns } from './pattern-previews.js';
-import { t } from '../i18n.js';
-import '../../public/i18n/nl-viewer.js';
+import { formatMessage } from '../../public/messages.js';
 
 export const DEFAULT_REMOTE = {
   /** 'manual': the performer approves each control tip; 'auto': links are made right away */
@@ -84,7 +83,7 @@ export class RemoteControl {
       inputTimes: [],
     };
     this.grants.set(grant.id, grant);
-    this.engine.emit('log', 'info', t('{user} bought {seconds}s of control', { user: grant.user, seconds: grant.seconds }));
+    this.engine.emit('log', 'info', formatMessage('{user} bought {seconds}s of control', { user: grant.user, seconds: grant.seconds }));
     if (this.settings.approval === 'auto') this.approve(grant.id);
     this.engine.emit('change');
     return grant;
@@ -92,18 +91,18 @@ export class RemoteControl {
 
   approve(id) {
     const grant = this.grants.get(id);
-    if (!grant || grant.status !== 'pending') return t('Cannot be approved (anymore)');
+    if (!grant || grant.status !== 'pending') return 'Cannot be approved (anymore)';
     grant.status = 'ready';
     grant.approvedAt = this.engine.now();
     this.engine.enqueueControl(grant);
-    this.engine.emit('log', 'info', t('control for {user} approved', { user: grant.user }));
+    this.engine.emit('log', 'info', formatMessage('control for {user} approved', { user: grant.user }));
     this.engine.emit('change');
     return null;
   }
 
   refuse(id) {
     const grant = this.grants.get(id);
-    if (!grant || grant.status !== 'pending') return t('Cannot be refused (anymore)');
+    if (!grant || grant.status !== 'pending') return 'Cannot be refused (anymore)';
     this.finish(grant, 'refused');
     return null;
   }
@@ -111,7 +110,7 @@ export class RemoteControl {
   /** The performer takes control back (or cancels a link that was not used yet). */
   revoke(id) {
     const grant = this.grants.get(id);
-    if (!grant || FINISHED.includes(grant.status)) return t('Not active (anymore)');
+    if (!grant || FINISHED.includes(grant.status)) return 'Not active (anymore)';
     this.finish(grant, 'revoked');
     return null;
   }
@@ -129,7 +128,7 @@ export class RemoteControl {
       expired: 'control {user}: link expired',
       missed: 'control {user}: controller not present',
     }[status];
-    this.engine.emit('log', status === 'done' ? 'info' : 'warn', t(text, { user: grant.user }));
+    this.engine.emit('log', status === 'done' ? 'info' : 'warn', formatMessage(text, { user: grant.user }));
     this.engine.emit('change');
   }
 
@@ -231,8 +230,6 @@ export class RemoteControl {
   }
 
   // ---- Called by the public control server -----------------------------------
-  // Texts returned to the viewer are English; src/remote/server.js translates
-  // them into the viewer's language.
 
   byToken(tokenValue) {
     const given = Buffer.from(String(tokenValue ?? ''));
@@ -263,7 +260,7 @@ export class RemoteControl {
       return { error: 'This link has already been opened on another device', status: 409 };
     }
     grant.secret = token(18);
-    this.engine.emit('log', 'info', t('{user} opened the control link', { user: grant.user }));
+    this.engine.emit('log', 'info', formatMessage('{user} opened the control link', { user: grant.user }));
     this.engine.emit('change');
     return { secret: grant.secret };
   }

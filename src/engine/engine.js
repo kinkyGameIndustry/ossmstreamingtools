@@ -12,9 +12,8 @@ import { EventEmitter } from 'node:events';
 import { DEFAULT_BEHAVIOR, DEFAULT_OVERLAY } from '../settings.js';
 import { RemoteControl } from './remote-control.js';
 import { motionRange, orientDepth } from '../ossm/link.js';
-import { getLang, t } from '../i18n.js';
+import { formatMessage } from '../../public/messages.js';
 
-// English; translated for the panel in snapshot()
 export const HOLD_REASONS = {
   'not-started': 'Not started yet',
   paused: 'Paused by the performer',
@@ -158,7 +157,7 @@ export class TipEngine extends EventEmitter {
     const entry = {
       id: ++this.tipSequence,
       site,
-      user: tip.anonymous ? t('anonymous') : (tip.user || t('anonymous')),
+      user: tip.anonymous ? 'anonymous' : (tip.user || 'anonymous'),
       tokens,
       points,
       item: item?.name ?? null,
@@ -171,7 +170,7 @@ export class TipEngine extends EventEmitter {
     const runs = item && !(this.hold && this.behavior.tipsDuringHold === 'count-only');
     if (runs && item.type === 'control') this.remote.create(item, entry);
     else if (runs) this.enqueue(item, entry);
-    else if (item) entry.item = t('{item} (not run: paused)', { item: item.name });
+    else if (item) entry.item = formatMessage('{item} (not run: paused)', { item: item.name });
     this.checkGoals();
     this.emit('tip', entry);
     this.emit('change');
@@ -196,7 +195,7 @@ export class TipEngine extends EventEmitter {
       return;
     }
     if (this.queue.length >= this.maxQueue) {
-      this.emit('log', 'warn', t('queue full, {item} from {user} not added', { item: item.name, user: from.user }));
+      this.emit('log', 'warn', formatMessage('queue full, {item} from {user} not added', { item: item.name, user: from.user }));
       return;
     }
     this.queue.push(action);
@@ -218,7 +217,7 @@ export class TipEngine extends EventEmitter {
       return;
     }
     if (this.queue.length >= this.maxQueue) {
-      this.emit('log', 'warn', t('queue full, control for {user} not added', { user: grant.user }));
+      this.emit('log', 'warn', formatMessage('queue full, control for {user} not added', { user: grant.user }));
       this.remote.finish(grant, 'revoked');
       return;
     }
@@ -237,7 +236,7 @@ export class TipEngine extends EventEmitter {
       if (i >= this.goalsReached && this.totalPoints >= threshold) {
         this.goalsReached = i + 1;
         const goal = this.goals[i];
-        this.emit('log', 'info', t('goal reached: {goal}', { goal: goal.name }));
+        this.emit('log', 'info', formatMessage('goal reached: {goal}', { goal: goal.name }));
         if (goal.action) this.enqueue({ id: `goal${i}`, mode: 'queue', ...goal.action, name: goal.action.name ?? goal.name }, { user: 'goal', site: 'goal' });
       }
     }
@@ -264,7 +263,6 @@ export class TipEngine extends EventEmitter {
     this.commanded.speed = 0;
   }
 
-  // Error texts are English; the panel's API (server/http.js) translates them
   controlError() {
     if (this.firmwareUpdate) return 'A firmware update is running';
     if (this.stopPending) {
@@ -276,7 +274,7 @@ export class TipEngine extends EventEmitter {
     const info = this.machine.info;
     if (!info.connected) return 'No connection to the machine';
     if (!info.inControl) return 'No control over the machine (control code?)';
-    if (info.status?.fault) return t('Machine fault: {fault}', { fault: info.status.fault });
+    if (info.status?.fault) return formatMessage('Machine fault: {fault}', { fault: info.status.fault });
     return null;
   }
 
@@ -342,7 +340,7 @@ export class TipEngine extends EventEmitter {
     this.resumeAfterPauseBy = waitingForPause ? this.now() + SETTLE_TIMEOUT_MS : 0;
     if (info.state?.engine === 'paused' && !this.autoPaused) this.resumeMachine();
     this.heldForPreview = false;
-    this.emit('log', 'info', t('started by the performer'));
+    this.emit('log', 'info', 'started by the performer');
     this.emit('change');
     return null;
   }
@@ -611,7 +609,7 @@ export class TipEngine extends EventEmitter {
       this.autoPaused = false;
       this.commanded.speed = state.speed ?? 0;
       this.sent.speed = state.speed ?? 0;
-      this.emit('log', 'info', t('resumed on the machine/remote: tip control follows'));
+      this.emit('log', 'info', 'resumed on the machine/remote: tip control follows');
       this.emit('change');
       return;
     }
@@ -652,7 +650,7 @@ export class TipEngine extends EventEmitter {
     // since), except that a fault always shows
     if (!this.hold || (reason === 'fault' && this.hold.reason !== 'fault') || reason === 'homing-failed') {
       this.hold = { reason, since: this.now() };
-      this.emit('log', 'warn', `hold: ${t(HOLD_REASONS[reason] ?? reason)}`);
+      this.emit('log', 'warn', `hold: ${HOLD_REASONS[reason] ?? reason}`);
     }
     this.commanded.speed = 0;
     this.startupHoming = null;
@@ -765,7 +763,7 @@ export class TipEngine extends EventEmitter {
     // Playing the right pattern?
     const idx = this.machine.patternIndex(target.pattern);
     if (idx === null) {
-      this.emit('log', 'error', t('unknown pattern: {pattern}', { pattern: target.pattern }));
+      this.emit('log', 'error', formatMessage('unknown pattern: {pattern}', { pattern: target.pattern }));
       this.current = null;
       return;
     }
@@ -962,8 +960,7 @@ export class TipEngine extends EventEmitter {
     const deepest = this.reverseDepth && depth !== null ? 1 - depth + Math.min(stroke ?? 0, depth) : depth;
     const parked = info.state?.engine === 'playing' && info.state.pattern === this.parkedPattern && this.parkedPattern !== null;
     return {
-      language: getLang(),
-      hold: this.hold && { reason: this.hold.reason, text: t(HOLD_REASONS[this.hold.reason] ?? this.hold.reason) },
+      hold: this.hold && { reason: this.hold.reason, text: HOLD_REASONS[this.hold.reason] ?? this.hold.reason },
       startupHoming: Boolean(this.startupHoming),
       firmwareUpdate: Boolean(this.firmwareUpdate),
       depthPreview: this.depthPreview && { id: this.depthPreview.id, stage: this.depthPreview.stage },
@@ -1014,7 +1011,7 @@ export class TipEngine extends EventEmitter {
       before += goal.tokens;
     }
     return this.goals.length
-      ? { name: t('All goals reached'), index: this.goals.length, count: this.goals.length, progress: 1, target: 1, done: true }
+      ? { name: 'All goals reached', index: this.goals.length, count: this.goals.length, progress: 1, target: 1, done: true }
       : null;
   }
 }

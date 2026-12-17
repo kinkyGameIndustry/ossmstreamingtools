@@ -15,8 +15,8 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { t } from '../../public/i18n.js';
-import { serveI18n } from '../lib/i18n-files.js';
+import { formatMessage } from '../../public/messages.js';
+import { serveMessageFile } from '../lib/message-file.js';
 
 const PORT = Number(process.env.PORT ?? 8091);
 const HOST = process.env.HOST ?? '127.0.0.1';
@@ -43,10 +43,8 @@ const state = {
 const waiting = new Set(); // pending long polls: { after, res, timer }
 const watchers = new Set(); // SSE for the viewer page
 
-// Log lines keep their English template and values, so the pages can show
-// them in their own language: t(text, params).
 function addLog(text, params) {
-  const entry = { message: t(text, params, 'en'), text, params, at: Date.now() };
+  const entry = { message: formatMessage(text, params), text, params, at: Date.now() };
   state.log.unshift(entry);
   state.log.length = Math.min(state.log.length, 100);
   broadcast('log', entry);
@@ -255,7 +253,7 @@ createServer(async (req, res) => {
       res.writeHead(error ? 502 : 200, { 'content-type': 'application/json' });
       return res.end(JSON.stringify(error ? { error } : { ok: true }));
     }
-    if (await serveI18n(url.pathname, res)) return;
+    if (await serveMessageFile(url.pathname, res)) return;
     const page = PAGES[url.pathname];
     if (page) {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });

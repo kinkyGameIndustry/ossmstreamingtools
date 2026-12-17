@@ -22,8 +22,8 @@ import { decodeKey } from '../../src/ossm/secure.js';
 import { imageInfo, compareVersions, MIN_OTA_VERSION } from '../../src/ossm/firmware.js';
 import { acceptUpgrade } from '../lib/ws-server.js';
 import { serverHello, verify } from '../lib/secure-server.js';
-import { serveI18n } from '../lib/i18n-files.js';
-import { t } from '../../public/i18n.js';
+import { serveMessageFile } from '../lib/message-file.js';
+import { formatMessage } from '../../public/messages.js';
 
 const PORT = Number(process.env.PORT ?? 8090);
 const HOST = process.env.HOST ?? '127.0.0.1';
@@ -359,10 +359,8 @@ const admins = new Set();
 let lastAdminSample = 0;
 const logLines = [];
 
-// Log lines keep their English template and values, so the machine page can
-// show them in its own language: t(text, params).
 function log(level, text, params) {
-  const message = t(text, params, 'en');
+  const message = formatMessage(text, params);
   const entry = { level, message, text, params, at: Date.now() };
   logLines.unshift(entry);
   logLines.length = Math.min(logLines.length, 100);
@@ -433,7 +431,7 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
       return res.end(html);
     }
-    if (await serveI18n(url.pathname, res)) return;
+    if (await serveMessageFile(url.pathname, res)) return;
     if (url.pathname === '/update' && req.method === 'POST') return receiveUpdate(req, res, url);
     if (url.pathname === '/admin/events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', ...cors });

@@ -1,13 +1,11 @@
 import { spawn } from 'node:child_process';
-import { t } from '../i18n.js';
 
 // Only the dedicated viewer listener can be shared. Never accept a target from the browser.
-// Texts are English; status() and the panel's API translate them into the server language.
 export function createTunnel(server, engine, launch = spawn) {
   const remote = engine.remote;
   let child, timeout, message = '';
   const status = () => ({
-    running: Boolean(child), url: remote.tunnelUrl || '', message: t(message),
+    running: Boolean(child), url: remote.tunnelUrl || '', message: message,
     local: /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/i.test(remote.settings.publicUrl),
   });
   function stop(reason = '') {

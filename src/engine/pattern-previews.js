@@ -18,7 +18,6 @@ const traces = {
   "Torque": "0,24 2,24 4,21 6,17 8,13 10,11 12,11 14,12 16,16 18,19 20,24 22,27 24,29 26,29 28,27 30,23 32,20 34,15 36,12 38,11 40,11 42,13 44,17 46,21 48,25 50,28 52,29 54,28 56,26 58,23 60,18 62,14 64,11 66,11 68,11 70,14 72,18 74,22 76,26 78,28 80,29 82,28 84,25 86,21 88,17 90,13 92,11 94,11 96,12 98,15 100,19 102,23 104,27 106,28 108,29 110,28 112,24 114,20 116,16 118,12",
 };
 
-// English descriptions; the pages translate them (Dutch in public/i18n/nl-patterns.js).
 const examples = {
   "Simple Stroke": "Steady back and forth. Every stroke is the same length.",
   "Deeper": "Starts with short strokes and goes a little deeper with each repetition.",

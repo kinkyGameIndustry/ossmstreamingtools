@@ -18,7 +18,7 @@ import { startHttpServer } from './server/http.js';
 import { createTunnel } from './remote/tunnel.js';
 import { startRemoteServer } from './remote/server.js';
 import { editableSettings, validateSettings } from './settings.js';
-import { setServerLang, normalizeLang, t } from './i18n.js';
+import { formatMessage } from '../public/messages.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TICK_MS = 100;
@@ -27,12 +27,10 @@ async function loadConfig(path) {
   const exists = await access(path).then(() => true, () => false);
   if (!exists) {
     await copyFile(join(ROOT, 'config.example.json'), path);
-    console.log(t('New configuration created: {path}', { path }));
+    console.log(formatMessage('New configuration created: {path}', { path }));
   }
   const config = JSON.parse(await readFile(path, 'utf8'));
   config.server ??= {};
-  // Set the language early, so the messages below follow it
-  setServerLang(config.language);
   if (!config.server.token) {
     config.server.token = randomBytes(18).toString('base64url');
     await writeFile(path, `${JSON.stringify(config, null, 2)}\n`);
@@ -51,11 +49,11 @@ function codeRefusal(reason) {
     timeout: 'The OSSM did not answer',
     'not in control': 'No control over the machine (control code?)',
   };
-  return t(texts[reason] ?? 'The OSSM refused the code ({reason})', { reason });
+  return formatMessage(texts[reason] ?? 'The OSSM refused the code ({reason})', { reason });
 }
 
 function log(level, message) {
-  const time = new Date().toLocaleTimeString();
+  const time = new Date().toLocaleTimeString('en');
   (level === 'error' ? console.error : console.log)(`${time} [${level}] ${message}`);
 }
 
@@ -72,7 +70,7 @@ async function main() {
   if (process.env.OSSM_MOTION_LOG) {
     const out = createWriteStream(process.env.OSSM_MOTION_LOG, { flags: 'a' });
     link.on('motion', (m) => out.write(`${JSON.stringify({ at: Date.now(), ...m })}\n`));
-    log('warn', t('recording motion samples to {file}', { file: process.env.OSSM_MOTION_LOG }));
+    log('warn', formatMessage('recording motion samples to {file}', { file: process.env.OSSM_MOTION_LOG }));
   }
 
   const firmware = new FirmwareUpdater({ link, engine });
@@ -91,7 +89,7 @@ async function main() {
     source.on('log', log);
     source.on('tip', (tip) => {
       const result = engine.addTip(tip);
-      if (result.accepted) log('info', `tip ${tip.site} ${tip.user ?? t('anonymous')} ${tip.tokens} -> ${result.item?.name ?? t('(no action)')}`);
+      if (result.accepted) log('info', `tip ${tip.site} ${tip.user ?? 'anonymous'} ${tip.tokens} -> ${result.item?.name ?? '(no action)'}`);
     });
   }
 
@@ -155,21 +153,11 @@ async function main() {
       const { settings, errors } = validateSettings(body);
       if (errors.length) return { errors };
       Object.assign(config, settings);
-      setServerLang(config.language);
       await writeConfig();
       engine.configure(config);
       engine.emit('change');
-      log('info', t('settings saved'));
+      log('info', 'settings saved');
       return { errors: [], settings: editableSettings(config) };
-    },
-    onLanguage: (language) => {
-      const lang = normalizeLang(language);
-      if (!lang) return 'unknown language';
-      config.language = lang;
-      setServerLang(lang);
-      writeConfig().catch((error) => log('error', error.message));
-      engine.emit('change');
-      return null;
     },
     onCode: (code) => {
       if (!/^\d{6}$/.test(String(code ?? ''))) return 'the control code is 6 digits';
@@ -186,12 +174,12 @@ async function main() {
       canChange: link.canChangeCode(),
     }),
     onChangeCode: async (code) => {
-      if (!/^\d{6}$/.test(String(code ?? ''))) return t('the control code is 6 digits');
+      if (!/^\d{6}$/.test(String(code ?? ''))) return 'the control code is 6 digits';
       const answer = await link.changeCode(String(code));
       if (!answer.ok) return codeRefusal(answer.reason);
       config.ossm = { ...config.ossm, code: String(code) };
       await writeConfig();
-      log('info', t('control code of the OSSM changed'));
+      log('info', 'control code of the OSSM changed');
       return null;
     },
   });
@@ -207,7 +195,7 @@ async function main() {
 
   const shutdown = () => {
     // Stop the machine on the way out; the firmware would also stop within 2 s
-    log('info', t('shutting down: stopping the machine'));
+    log('info', 'shutting down: stopping the machine');
     link.stopMachine();
     tunnel.stop();
     setTimeout(() => process.exit(0), 200);

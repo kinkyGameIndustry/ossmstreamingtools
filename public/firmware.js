@@ -2,7 +2,7 @@
 // (src/ossm/firmware.js does the work, /api/firmware reports its progress).
 
 import { token, connect, escapeHtml } from './client.js';
-import { t } from './i18n.js';
+import { formatMessage } from './messages.js';
 
 const $ = (id) => document.getElementById(id);
 const PHASES = {
@@ -27,7 +27,7 @@ async function call(method, path, body, type = 'application/json') {
     body,
   });
   const result = await response.json().catch(() => ({}));
-  if (response.status === 401) throw new Error(t('Token missing or incorrect: open the link the app shows'));
+  if (response.status === 401) throw new Error('Token missing or incorrect: open the link the app shows');
   if (!response.ok) {
     const error = new Error(result.error ?? `HTTP ${response.status}`);
     error.status = result.job ? result : null;
@@ -47,11 +47,11 @@ export function setupFirmware() {
 
     const facts = [];
     if (current) {
-      facts.push([t('Firmware'), current.version ? `v${current.version}` : t('older than {version}', { version: '2.1.0' })]);
-      if (current.variant) facts.push([t('Board'), BOARDS[current.variant] ?? current.variant]);
-      facts.push([t('Updates over WiFi'), current.updatable ? t('Yes') : t('No')]);
+      facts.push(['Firmware', current.version ? `v${current.version}` : formatMessage('older than {version}', { version: '2.1.0' })]);
+      if (current.variant) facts.push(['Board', BOARDS[current.variant] ?? current.variant]);
+      facts.push(['Updates over WiFi', current.updatable ? 'Yes' : 'No']);
     } else {
-      facts.push([t('Firmware'), t('Machine not connected')]);
+      facts.push(['Firmware', 'Machine not connected']);
     }
     $('fw-current').innerHTML = facts.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join('');
 
@@ -59,9 +59,9 @@ export function setupFirmware() {
     note.dataset.kind = '';
     if (current?.rolledBack) {
       note.dataset.kind = 'err';
-      note.textContent = t('The last update did not start properly, so the OSSM went back to this firmware.');
+      note.textContent = 'The last update did not start properly, so the OSSM went back to this firmware.';
     } else if (current && !current.updatable) {
-      note.innerHTML = t('This firmware can not update over WiFi yet. Flash v2.1.0 or newer once over USB, see the <a href="{url}" target="_blank" rel="noopener">flashing guide</a>; after that, updates work from here.', { url: GUIDE });
+      note.innerHTML = formatMessage('This firmware can not update over WiFi yet. Flash v2.1.0 or newer once over USB, see the <a href="{url}" target="_blank" rel="noopener">flashing guide</a>; after that, updates work from here.', { url: GUIDE });
     } else {
       note.textContent = '';
     }
@@ -71,17 +71,17 @@ export function setupFirmware() {
     if (latest) {
       const link = `<a href="${escapeHtml(latest.url)}" target="_blank" rel="noopener">${escapeHtml(latest.name ?? `v${latest.version}`)}</a>`;
       latestBox.innerHTML = !latest.newer
-        ? t('Latest release: {release}. This OSSM is up to date.', { release: link })
+        ? formatMessage('Latest release: {release}. This OSSM is up to date.', { release: link })
         : latest.hasImage
-          ? t('Latest release: {release}, newer than this OSSM.', { release: link })
-          : t('Latest release: {release}, but it has no update image for this board.', { release: link });
+          ? formatMessage('Latest release: {release}, newer than this OSSM.', { release: link })
+          : formatMessage('Latest release: {release}, but it has no update image for this board.', { release: link });
     }
 
     const canUpdate = Boolean(current?.updatable) && !busy;
     $('fw-check').disabled = busy || !current;
     const install = $('fw-install');
     install.hidden = !(latest?.newer && latest.hasImage && current?.updatable);
-    install.textContent = t('Install v{version}', { version: latest?.version ?? '' });
+    install.textContent = formatMessage('Install v{version}', { version: latest?.version ?? '' });
     install.disabled = !canUpdate;
     $('fw-upload').disabled = !canUpdate || !$('fw-file').files.length;
 
@@ -95,10 +95,10 @@ export function setupFirmware() {
       phase.textContent = message[0];
       phase.dataset.kind = message[1];
     } else if (job.phase === 'failed') {
-      phase.textContent = job.error ?? t('The update failed');
+      phase.textContent = job.error ?? 'The update failed';
       phase.dataset.kind = 'err';
     } else {
-      phase.textContent = t(PHASES[job.phase] ?? '', { percent: `${Math.round(job.progress * 100)}%`, version: job.version ? `v${job.version}` : '' });
+      phase.textContent = formatMessage(PHASES[job.phase] ?? '', { percent: `${Math.round(job.progress * 100)}%`, version: job.version ? `v${job.version}` : '' });
       phase.dataset.kind = job.phase === 'done' ? 'ok' : '';
     }
   }
@@ -115,16 +115,15 @@ export function setupFirmware() {
 
   $('fw-check').onclick = () => run(() => call('POST', '/check'));
   $('fw-install').onclick = () => {
-    if (!confirm(t('Install v{version}? The machine stops and restarts.', { version: last?.latest?.version ?? '' }))) return;
+    if (!confirm(formatMessage('Install v{version}? The machine stops and restarts.', { version: last?.latest?.version ?? '' }))) return;
     run(() => call('POST', '/install'));
   };
   $('fw-file').onchange = () => render();
   $('fw-upload').onclick = () => {
     const file = $('fw-file').files[0];
-    if (!file || !confirm(t('Install {file}? The machine stops and restarts.', { file: file.name }))) return;
+    if (!file || !confirm(formatMessage('Install {file}? The machine stops and restarts.', { file: file.name }))) return;
     run(async () => call('POST', '/upload', await file.arrayBuffer(), 'application/octet-stream'));
   };
-  addEventListener('langchange', () => render());
 
   connect({ firmware: render });
   // The machine may connect later: refresh what it runs now and then

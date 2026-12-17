@@ -6,8 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   /* OBS Browser Source: transparent page, 1920x1080. Options in the URL after #:
-     token=...  (required)   side=right   menu=1 (show the tip menu with amounts)   scale=1.2
-     lang=en|nl (otherwise the panel's language) */
+     token=...  (required)   side=right   menu=1 (show the tip menu with amounts)   scale=1.2 */
   :root {
     --card: rgba(16, 14, 24, 0.78);
     --text: #f5f3ff;
@@ -62,16 +61,13 @@
       <div class="bar"><div id="goal-bar"></div></div>
     </div>
     <div id="menu" class="card hidden"><div class="label">Tip menu</div><div id="menu-items"></div></div>
-    <div id="tips-card" class="card hidden"><div class="label" data-i18n>Latest tips</div><div id="tips"></div></div>
+    <div id="tips-card" class="card hidden"><div class="label">Latest tips</div><div id="tips"></div></div>
   </div>
 </div>
 <script type="module">
   import { connect, options, escapeHtml } from './client.js';
-  import { t, initLang, followServerLang } from './i18n.js';
-  import './i18n/nl-panel.js';
+  import { formatMessage } from './messages.js';
 
-  // The panel's language unless the URL says otherwise (#...&lang=nl).
-  initLang();
   const $ = (id) => document.getElementById(id);
   // Settings come from the app (Settings > Overlay); options in the URL win
   let o = {};
@@ -85,13 +81,13 @@
   }
 
   const statusOf = (s) => {
-    if (!s.machine.connected) return [t('Machine offline'), 'var(--bad)'];
-    if (s.machine.fault) return [t('Fault'), 'var(--bad)'];
-    if (s.startupHoming) return [t('Calibrating…'), 'var(--warn)'];
-    if (s.hold) return [s.hold.reason === 'not-started' ? t('Waiting for start') : t('Paused'), 'var(--warn)'];
-    if (s.machine.engine === 'homing') return [t('Calibrating…'), 'var(--warn)'];
+    if (!s.machine.connected) return ['Machine offline', 'var(--bad)'];
+    if (s.machine.fault) return ['Fault', 'var(--bad)'];
+    if (s.startupHoming) return ['Calibrating…', 'var(--warn)'];
+    if (s.hold) return [s.hold.reason === 'not-started' ? 'Waiting for start' : 'Paused', 'var(--warn)'];
+    if (s.machine.engine === 'homing') return ['Calibrating…', 'var(--warn)'];
     if (s.machine.engine === 'playing') return ['Live', 'var(--ok)'];
-    return [t('Ready for tips'), 'var(--ok)'];
+    return ['Ready for tips', 'var(--ok)'];
   };
 
   function renderTips(tips) {
@@ -112,7 +108,7 @@
         row.className = 'tip';
         row.dataset.tip = key;
       }
-      const html = `${escapeHtml(o.showNames === false ? t('someone') : tip.user)} <b>${tip.tokens}</b>${tip.item ? ` → ${escapeHtml(tip.item)}` : ''}`;
+      const html = `${escapeHtml(o.showNames === false ? 'someone' : tip.user)} <b>${tip.tokens}</b>${tip.item ? ` → ${escapeHtml(tip.item)}` : ''}`;
       if (row.dataset.html !== html) {
         row.dataset.html = html;
         row.innerHTML = html;
@@ -123,11 +119,7 @@
     for (const row of previous.values()) row.remove();
   }
 
-  let last = null;
-  let offline = false;
   function render(s) {
-    last = s;
-    offline = false;
     applyOverlay(s.overlay ?? {});
     const [text, color] = statusOf(s);
     $('status-text').textContent = text;
@@ -137,14 +129,14 @@
     if (s.current) {
       $('current-name').textContent = s.current.name;
       $('current-time').textContent = `${s.current.remaining}s`;
-      const who = s.current.user && o.showNames !== false ? s.current.user : t('someone');
+      const who = s.current.user && o.showNames !== false ? s.current.user : 'someone';
       $('current-user').textContent = s.current.control
-        ? (s.current.connected ? t('{user} has control', { user: who }) : t('waiting for {user}…', { user: who }))
-        : (s.current.user && o.showNames !== false ? t('by {user}', { user: s.current.user }) : '');
+        ? (s.current.connected ? formatMessage('{user} has control', { user: who }) : formatMessage('waiting for {user}…', { user: who }))
+        : (s.current.user && o.showNames !== false ? formatMessage('by {user}', { user: s.current.user }) : '');
       $('current-bar').style.width = `${100 * (1 - s.current.remaining / Math.max(1, s.current.total))}%`;
     }
     $('queue').classList.toggle('hidden', !s.queue.length);
-    $('queue').textContent = s.queue.length ? t('Next: {name}', { name: s.queue[0].name }) + (s.queue.length > 1 ? ` (+${s.queue.length - 1})` : '') : '';
+    $('queue').textContent = s.queue.length ? formatMessage('Next: {name}', { name: s.queue[0].name }) + (s.queue.length > 1 ? ` (+${s.queue.length - 1})` : '') : '';
 
     $('goal').classList.toggle('hidden', !s.goal);
     if (s.goal) {
@@ -164,27 +156,13 @@
   }
 
   function showOffline() {
-    offline = true;
-    $('status-text').textContent = t('Tip Control offline');
+    $('status-text').textContent = 'Tip Control offline';
     $('dot').style.background = 'var(--bad)';
   }
-  addEventListener('langchange', () => {
-    const wasOffline = offline;
-    if (last) render(last);
-    if (wasOffline) showOffline();
-    else if (!last) $('status-text').textContent = t('Connecting…');
-  });
-  $('status-text').textContent = t('Connecting…');
+  $('status-text').textContent = 'Connecting…';
 
-  let serverLang;
   connect({
-    snapshot: (s) => {
-      if (s.language !== serverLang) {
-        serverLang = s.language;
-        followServerLang(s.language);
-      }
-      render(s);
-    },
+    snapshot: render,
     motion: (m) => {
       $('stroke').classList.toggle('hidden', o.showStroke === false);
       if (o.showStroke === false) return;

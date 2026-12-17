@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title data-i18n>Control</title>
+<title>Control</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <style>
@@ -52,9 +52,6 @@
   .hidden { display: none !important; }
   #message { font-size: 15px; }
   .end { text-align: center; padding: 28px 16px; }
-  .lang-switch { margin-left: auto; display: inline-flex; flex: none; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
-  .lang-switch button { font: 600 12px/1 system-ui, sans-serif; padding: 7px 10px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
-  .lang-switch button[aria-pressed=true] { background: rgba(255, 79, 163, .15); color: var(--text); }
 </style>
 </head>
 <body>
@@ -67,36 +64,33 @@
   </div>
 
   <div id="live" class="card hidden">
-    <h2 data-i18n>The machine</h2>
+    <h2>The machine</h2>
     <div id="stage" aria-label="Machine: live position" aria-disabled="true">
       <div id="band" class="hidden"></div>
       <div id="rod"></div>
       <div id="target" class="hidden"></div>
     </div>
-    <div id="scale"><span data-i18n>out</span><span id="band-label"></span><span data-i18n>in</span></div>
-    <div id="speeds"><span id="set-speed" title="Percentage of the maximum machine speed" data-i18n-attr="title">Set to —</span><span id="live-speed">Motion —</span></div>
+    <div id="scale"><span>out</span><span id="band-label"></span><span>in</span></div>
+    <div id="speeds"><span id="set-speed" title="Percentage of the maximum machine speed">Set to —</span><span id="live-speed">Motion —</span></div>
     <div id="stage-hint" class="muted"></div>
   </div>
 
   <div id="controls" class="card hidden">
-    <h2 data-i18n>Choose what the machine does</h2>
-    <p class="muted" style="font-size:14px" data-i18n>Tap ? to watch five seconds without starting the pattern.</p>
+    <h2>Choose what the machine does</h2>
+    <p class="muted" style="font-size:14px">Tap ? to watch five seconds without starting the pattern.</p>
     <div id="patterns"></div>
     <p id="speed-note" class="muted" style="font-size:13px"></p>
     <div id="sliders" style="margin-top:8px">
-      <div class="slider"><label for="speed" data-i18n>Speed</label><input id="speed" type="range" min="0" max="100"><output for="speed"></output></div>
-      <div class="slider" id="depth-control"><label for="depth" data-i18n>Depth</label><input id="depth" type="range" min="0" max="100"><output for="depth"></output></div>
-      <div class="slider" id="stroke-control"><label for="stroke" data-i18n>Stroke</label><input id="stroke" type="range" min="0" max="100"><output for="stroke"></output></div>
+      <div class="slider"><label for="speed">Speed</label><input id="speed" type="range" min="0" max="100"><output for="speed"></output></div>
+      <div class="slider" id="depth-control"><label for="depth">Depth</label><input id="depth" type="range" min="0" max="100"><output for="depth"></output></div>
+      <div class="slider" id="stroke-control"><label for="stroke">Stroke</label><input id="stroke" type="range" min="0" max="100"><output for="stroke"></output></div>
     </div>
   </div>
 </main>
 <script nonce="__NONCE__">
-  /*__I18N__*/
+  /*__MESSAGES__*/
   /*__PATTERN_HELP__*/
   const $ = (id) => document.getElementById(id);
-  // Language: a lang URL parameter, else the last choice, else the browser's
-  initLang({ browser: true });
-  $('status').append(languageSwitch());
   const token = location.pathname.split('/')[2];
   const base = `/c/${token}`;
   const storageKey = `ossm-control-${token}`;
@@ -108,9 +102,6 @@
   let view = null;
   let events = null;
   let ended = false;
-  let heading = 'Connecting…'; // title while there is no view
-  let failure = null; // { title, message, retry } after fail()
-  let liveVelocity = null; // mm/s, for redrawing after a language switch
   let details = new Map(); // pattern name -> preview (the poll route sends them only on change)
 
   const TEXT = {
@@ -129,23 +120,20 @@
     slidersManual: "Choose a pattern and speed, and optionally set depth and stroke, or choose Mouse control. Everything stays within the performer's limits.",
   };
 
-  // `retry`: the message came from the server in the language at the time;
-  // a language switch asks again (as a reload would)
-  function fail(title, message, retry = false) {
-    failure = { title, message, retry };
+  function fail(title, message) {
     ended = true;
     events?.close();
-    $('title').textContent = t(title);
-    $('message').textContent = message ? t(message) : '';
+    $('title').textContent = title;
+    $('message').textContent = message ?? '';
     $('dot').style.background = 'var(--bad)';
     stopDrag();
     for (const id of ['timer', 'timer-bar', 'live', 'controls']) $(id).classList.add('hidden');
   }
 
   async function post(route, body, keepalive = false) {
-    const r = await fetch(`${base}/${route}`, { method: 'POST', signal: route === 'poll' ? AbortSignal.timeout(2500) : undefined, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, secret, lang: getLang() }), keepalive });
+    const r = await fetch(`${base}/${route}`, { method: 'POST', signal: route === 'poll' ? AbortSignal.timeout(2500) : undefined, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, secret }), keepalive });
     const result = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(result.error ?? t('Error {status}', { status: r.status })), { status: r.status });
+    if (!r.ok) throw Object.assign(new Error(result.error ?? formatMessage('Error {status}', { status: r.status })), { status: r.status });
     return result;
   }
 
@@ -156,7 +144,7 @@
       store.set(secret);
       connect();
     } catch (error) {
-      if ([404, 409, 410].includes(error.status)) fail('No access', error.message, true);
+      if ([404, 409, 410].includes(error.status)) fail('No access', error.message);
       else setTimeout(claim, 3000);
     }
   }
@@ -175,8 +163,7 @@
   }
 
   function showSpeed(value) {
-    liveVelocity = value;
-    $('live-speed').textContent = value === null ? t('Motion —') : t('Motion {speed} mm/s', { speed: value });
+    $('live-speed').textContent = value === null ? 'Motion —' : formatMessage('Motion {speed} mm/s', { speed: value });
   }
 
   function reconnect() {
@@ -186,8 +173,7 @@
     showSpeed(null);
     lastMotionAt = 0;
     lastSample = null;
-    heading = 'Reconnecting…';
-    $('title').textContent = t(heading);
+    $('title').textContent = 'Reconnecting…';
     setTimeout(connect, 2000);
   }
 
@@ -232,14 +218,14 @@
     info.className = 'pattern-info';
     info.textContent = '?';
     info.dataset.patternName = name;
-    info.setAttribute('aria-label', t('Preview of {pattern}', { pattern: name }));
+    info.setAttribute('aria-label', formatMessage('Preview of {pattern}', { pattern: name }));
     info.setAttribute('aria-describedby', tip.id);
     info.setAttribute('aria-expanded', 'false');
     if (detail?.plot) {
       const ns = 'http://www.w3.org/2000/svg';
       const graph = document.createElementNS(ns, 'svg');
       graph.setAttribute('viewBox', '0 0 120 36');
-      graph.setAttribute('aria-label', t('Simulated motion'));
+      graph.setAttribute('aria-label', 'Simulated motion');
       graph.setAttribute('role', 'img');
       const line = document.createElementNS(ns, 'polyline');
       line.setAttribute('points', detail.plot);
@@ -249,7 +235,7 @@
       graph.append(line);
       tip.append(graph);
     }
-    tip.append(detail?.description ? t(detail.description) : t('No preview is available for this pattern yet.'));
+    tip.append(detail?.description ? detail.description : 'No preview is available for this pattern yet.');
     option.append(button, info, tip);
     return option;
   }
@@ -259,8 +245,8 @@
     button.className = 'mode-manual';
     button.dataset.mode = 'manual';
     button.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/></svg>';
-    button.append(t('Mouse control'));
-    button.title = t('Control the machine yourself by dragging in the machine bar');
+    button.append('Mouse control');
+    button.title = 'Control the machine yourself by dragging in the machine bar';
     button.onclick = () => { stopDrag(); send({ mode: 'manual' }); };
     return button;
   }
@@ -269,16 +255,16 @@
     view = v;
     if (v.patternDetails) details = new Map(v.patternDetails.map((p) => [p.name, p]));
     const [title, color] = TEXT[v.state] ?? ['…', 'var(--muted)'];
-    $('title').textContent = t(title);
+    $('title').textContent = title;
     $('dot').style.background = color;
     const over = ['done', 'revoked', 'expired', 'missed'].includes(v.state);
     const sliders = v.allow === 'patterns-sliders';
-    $('message').textContent = over ? t('Thank you! You can close this page.')
-      : v.state === 'waiting' ? `${v.ahead ? t('{ahead} ahead of you.', { ahead: v.ahead }) : t("You're next.")} ${t('Keep this page open. You have {time} left.', { time: clock(v.remaining) })}`
-      : v.state === 'paused' ? t('The performer has paused. Your time is on hold.')
-      : v.waitLeft !== null ? t("It's your turn. {seconds}s left to start.", { seconds: v.waitLeft })
-      : v.manual?.selected ? t("Mouse control: drag in the machine bar. Everything stays within the performer's limits.")
-      : t(CHOOSE[sliders ? (v.manual ? 'slidersManual' : 'sliders') : (v.manual ? 'manual' : 'patterns')]);
+    $('message').textContent = over ? 'Thank you! You can close this page.'
+      : v.state === 'waiting' ? `${v.ahead ? formatMessage('{ahead} ahead of you.', { ahead: v.ahead }) : "You're next."} ${formatMessage('Keep this page open. You have {time} left.', { time: clock(v.remaining) })}`
+      : v.state === 'paused' ? 'The performer has paused. Your time is on hold.'
+      : v.waitLeft !== null ? formatMessage("It's your turn. {seconds}s left to start.", { seconds: v.waitLeft })
+      : v.manual?.selected ? "Mouse control: drag in the machine bar. Everything stays within the performer's limits."
+      : CHOOSE[sliders ? (v.manual ? 'slidersManual' : 'sliders') : (v.manual ? 'manual' : 'patterns')];
     $('timer').classList.toggle('hidden', over);
     $('timer-bar').classList.toggle('hidden', over);
     $('timer').textContent = clock(v.remaining);
@@ -290,21 +276,21 @@
     if (over) { ended = true; events?.close(); return; }
 
     const canUse = v.state === 'active' || v.state === 'waiting';
-    $('set-speed').textContent = t(v.manual?.selected ? 'Max follow speed {value}' : 'Set to {value}', { value: percent(v.speed ?? 0) });
+    $('set-speed').textContent = formatMessage(v.manual?.selected ? 'Max follow speed {value}' : 'Set to {value}', { value: percent(v.speed ?? 0) });
     // One machine bar: live position, and in mouse mode also the reachable band
     $('stage').dataset.mode = manualMode ? 'manual' : 'live';
     $('stage').setAttribute('aria-disabled', String(!manualMode || v.state !== 'active'));
-    $('stage').setAttribute('aria-label', t(manualMode ? 'Machine: press, hold and drag to control' : 'Machine: live position'));
+    $('stage').setAttribute('aria-label', manualMode ? 'Machine: press, hold and drag to control' : 'Machine: live position');
     $('band').classList.toggle('hidden', !manualMode);
-    $('band-label').textContent = manualMode ? t('range {from}–{to}', { from: percent(v.manual.from), to: percent(v.manual.to) }) : '';
+    $('band-label').textContent = manualMode ? formatMessage('range {from}–{to}', { from: percent(v.manual.from), to: percent(v.manual.to) }) : '';
     if (manualMode) {
       $('band').style.left = `${v.manual.from * 100}%`;
       $('band').style.width = `${(v.manual.to - v.manual.from) * 100}%`;
     }
     $('stage-hint').classList.toggle('manual', manualMode);
-    $('stage-hint').textContent = t(manualMode
+    $('stage-hint').textContent = manualMode
       ? 'Press and hold in the bar and drag. The machine follows within the marked range. Let go: the machine stops.'
-      : 'The stream may lag a few seconds behind this view.');
+      : 'The stream may lag a few seconds behind this view.';
     const names = `${v.manual ? 'manual\n' : ''}${v.patterns.join('\n')}`;
     if ($('patterns').dataset.names !== names) {
       $('patterns').dataset.names = names;
@@ -326,9 +312,9 @@
     $('stroke-control').classList.toggle('hidden', v.allow !== 'patterns-sliders' || manualMode);
     // Mouse control follows at the highest allowed speed: no speed slider
     $('sliders').classList.toggle('hidden', manualMode);
-    $('speed-note').textContent = t(manualMode
+    $('speed-note').textContent = manualMode
       ? 'Mouse control follows at the highest allowed speed.'
-      : 'Speed is a percentage of the allowed maximum speed.');
+      : 'Speed is a percentage of the allowed maximum speed.';
     for (const key of ['speed', 'depth', 'stroke']) {
       const input = $(key);
       input.disabled = !canUse || manualMode;
@@ -443,24 +429,7 @@
   addEventListener('pagehide', stopDrag);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopDrag(); });
 
-  // A language switch redraws everything built in code
-  addEventListener('langchange', () => {
-    if (failure?.retry) {
-      failure = null;
-      ended = false;
-      claim();
-    } else if (failure) {
-      fail(failure.title, failure.message);
-    } else if (view) {
-      $('patterns').dataset.names = '';
-      render(view);
-    } else {
-      $('title').textContent = t(heading);
-    }
-    showSpeed(liveVelocity);
-  });
-
-  $('title').textContent = t(heading);
+  $('title').textContent = 'Connecting…';
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(token ?? '')) fail('No access', 'This link is not valid.');
   else claim();
 </script>

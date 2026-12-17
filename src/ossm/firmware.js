@@ -16,7 +16,7 @@ import { EventEmitter } from 'node:events';
 import { createHash } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { t } from '../i18n.js';
+import { formatMessage } from '../../public/messages.js';
 
 /** Where the update images come from: kinkyGameIndustry's OSSM fork. */
 export const RELEASES_REPO = 'kinkyGameIndustry/ossm';
@@ -139,17 +139,17 @@ export class FirmwareUpdater extends EventEmitter {
 
   /** Looks up the latest release for this machine's board. Returns `status()`. */
   async check() {
-    if (this.busy()) throw new Error(t('A firmware update is already running'));
+    if (this.busy()) throw new Error('A firmware update is already running');
     const variant = this.current()?.variant;
     this.setJob({ phase: 'checking', progress: 0, error: null, version: null });
     try {
       const response = await this.fetch(`https://api.github.com/repos/${this.repo}/releases/latest`, {
         headers: { accept: 'application/vnd.github+json', 'user-agent': 'ossm-streaming-tools' },
       });
-      if (!response.ok) throw new Error(t('GitHub answered {status}', { status: response.status }));
+      if (!response.ok) throw new Error(formatMessage('GitHub answered {status}', { status: response.status }));
       const release = await response.json();
       const version = String(release.tag_name ?? '').replace(/^v/, '');
-      if (!parseVersion(version)) throw new Error(t('The latest release has no version number'));
+      if (!parseVersion(version)) throw new Error('The latest release has no version number');
       const assets = release.assets ?? [];
       const find = (name) => assets.find((asset) => asset.name === name)?.browser_download_url ?? null;
       this.latest = {
@@ -170,19 +170,19 @@ export class FirmwareUpdater extends EventEmitter {
 
   /** Downloads the latest release's image for this board and installs it. */
   async installLatest() {
-    if (this.busy()) throw new Error(t('A firmware update is already running'));
+    if (this.busy()) throw new Error('A firmware update is already running');
     const latest = this.latest;
     const variant = this.current()?.variant;
-    if (!latest || latest.variant !== variant) throw new Error(t('Check for updates first'));
-    if (!latest.asset) throw new Error(t('The latest release has no update image for this board ({variant})', { variant }));
-    if (!latest.sums) throw new Error(t('The latest release has no SHA256SUMS.txt'));
+    if (!latest || latest.variant !== variant) throw new Error('Check for updates first');
+    if (!latest.asset) throw new Error(formatMessage('The latest release has no update image for this board ({variant})', { variant }));
+    if (!latest.sums) throw new Error('The latest release has no SHA256SUMS.txt');
     this.setJob({ phase: 'downloading', progress: 0, error: null, version: latest.version });
     let image;
     try {
       const [file, sums] = await Promise.all([this.download(latest.asset), this.download(latest.sums)]);
       const expected = parseSums(sums.toString('utf8')).get(otaAssetName(latest.version, variant));
-      if (!expected) throw new Error(t('SHA256SUMS.txt does not list the update image'));
-      if (sha256(file) !== expected) throw new Error(t('The download does not match its SHA-256: try again'));
+      if (!expected) throw new Error('SHA256SUMS.txt does not list the update image');
+      if (sha256(file) !== expected) throw new Error('The download does not match its SHA-256: try again');
       image = file;
     } catch (error) {
       this.setJob({ phase: 'failed', error: error.message });
@@ -193,25 +193,25 @@ export class FirmwareUpdater extends EventEmitter {
 
   async download(url) {
     const response = await this.fetch(url, { headers: { 'user-agent': 'ossm-streaming-tools' } });
-    if (!response.ok) throw new Error(t('Download failed ({status})', { status: response.status }));
+    if (!response.ok) throw new Error(formatMessage('Download failed ({status})', { status: response.status }));
     return Buffer.from(await response.arrayBuffer());
   }
 
   /** Checks `image` without installing it: returns its info or throws why it does not fit. */
   checkImage(image) {
     const current = this.current();
-    if (!current) throw new Error(t('No connection to the machine'));
-    if (!current.updatable) throw new Error(t('This firmware can not update over WiFi: flash {version} once over USB', { version: MIN_OTA_VERSION }));
+    if (!current) throw new Error('No connection to the machine');
+    if (!current.updatable) throw new Error(formatMessage('This firmware can not update over WiFi: flash {version} once over USB', { version: MIN_OTA_VERSION }));
     const info = imageInfo(image);
-    if (!info) throw new Error(t('This is not an update image (use the file ending in -ota.bin)'));
-    if (info.chip !== CHIP_ESP32S3) throw new Error(t('This image is for another chip'));
+    if (!info) throw new Error('This is not an update image (use the file ending in -ota.bin)');
+    if (info.chip !== CHIP_ESP32S3) throw new Error('This image is for another chip');
     if (info.variant !== current.variant) {
-      throw new Error(t('This image is for the {image} board, this OSSM is a {board}', { image: info.variant, board: current.variant }));
+      throw new Error(formatMessage('This image is for the {image} board, this OSSM is a {board}', { image: info.variant, board: current.variant }));
     }
     if (compareVersions(info.version, MIN_OTA_VERSION) < 0) {
-      throw new Error(t('Firmware {version} can not update itself: choose {min} or newer', { version: info.version, min: MIN_OTA_VERSION }));
+      throw new Error(formatMessage('Firmware {version} can not update itself: choose {min} or newer', { version: info.version, min: MIN_OTA_VERSION }));
     }
-    if (current.capacity && image.length > current.capacity) throw new Error(t('The image is too large for this OSSM'));
+    if (current.capacity && image.length > current.capacity) throw new Error('The image is too large for this OSSM');
     return info;
   }
 
@@ -220,11 +220,11 @@ export class FirmwareUpdater extends EventEmitter {
    * the image and waits until the machine is back. Resolves with `status()`.
    */
   async install(image) {
-    if (this.busy() && this.job.phase !== 'downloading') throw new Error(t('A firmware update is already running'));
+    if (this.busy() && this.job.phase !== 'downloading') throw new Error('A firmware update is already running');
     let info;
     try {
       info = this.checkImage(image);
-      if (!this.link.info.inControl) throw new Error(t('No control over the machine (control code?)'));
+      if (!this.link.info.inControl) throw new Error('No control over the machine (control code?)');
     } catch (error) {
       this.setJob({ phase: 'failed', error: error.message });
       throw error;
@@ -232,7 +232,7 @@ export class FirmwareUpdater extends EventEmitter {
     const from = this.current().version;
     this.engine.firmwareUpdate = true;
     this.engine.emit('change');
-    this.emit('log', 'warn', t('firmware update to {version}: stopping the machine', { version: info.version }));
+    this.emit('log', 'warn', formatMessage('firmware update to {version}: stopping the machine', { version: info.version }));
     try {
       this.setJob({ phase: 'stopping', progress: 0, error: null, version: info.version });
       await this.stopMachine();
@@ -245,18 +245,18 @@ export class FirmwareUpdater extends EventEmitter {
       await this.upload(this.link.updateUrl(answer.token), image);
 
       this.setJob({ phase: 'restarting', progress: 1 });
-      this.emit('log', 'info', t('firmware sent, the OSSM restarts'));
+      this.emit('log', 'info', 'firmware sent, the OSSM restarts');
       const hello = await this.waitForRestart();
       const now = hello.firmware?.version;
       if (hello.firmware?.rolledBack || now !== info.version) {
-        throw new Error(t('The new firmware did not start properly: the OSSM went back to {version}', { version: now ?? from }));
+        throw new Error(formatMessage('The new firmware did not start properly: the OSSM went back to {version}', { version: now ?? from }));
       }
       this.setJob({ phase: 'done', error: null });
-      this.emit('log', 'info', t('firmware updated to {version}', { version: now }));
+      this.emit('log', 'info', formatMessage('firmware updated to {version}', { version: now }));
       return this.status();
     } catch (error) {
       this.setJob({ phase: 'failed', error: error.message });
-      this.emit('log', 'error', t('firmware update failed: {error}', { error: error.message }));
+      this.emit('log', 'error', formatMessage('firmware update failed: {error}', { error: error.message }));
       throw error;
     } finally {
       this.engine.firmwareUpdate = false;
@@ -269,8 +269,8 @@ export class FirmwareUpdater extends EventEmitter {
     this.engine.stop('firmware-update');
     const deadline = Date.now() + STOP_TIMEOUT_MS;
     while (this.link.info.status?.motor !== 'disabled') {
-      if (Date.now() > deadline) throw new Error(t('The motor did not switch off'));
-      if (!this.link.info.connected) throw new Error(t('No connection to the machine'));
+      if (Date.now() > deadline) throw new Error('The motor did not switch off');
+      if (!this.link.info.connected) throw new Error('No connection to the machine');
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
   }
@@ -284,7 +284,7 @@ export class FirmwareUpdater extends EventEmitter {
       });
       let sent = 0;
       let lastProgress = 0;
-      request.setTimeout(UPLOAD_IDLE_TIMEOUT_MS, () => request.destroy(new Error(t('The OSSM stopped receiving the firmware'))));
+      request.setTimeout(UPLOAD_IDLE_TIMEOUT_MS, () => request.destroy(new Error('The OSSM stopped receiving the firmware')));
       request.on('error', reject);
       request.on('response', async (response) => {
         let body = '';
@@ -330,7 +330,7 @@ export class FirmwareUpdater extends EventEmitter {
       };
       const timer = setTimeout(() => {
         cleanup();
-        reject(new Error(t('The OSSM did not come back after the update: check it, it may need a restart')));
+        reject(new Error('The OSSM did not come back after the update: check it, it may need a restart'));
       }, RESTART_TIMEOUT_MS);
       const cleanup = () => {
         clearTimeout(timer);
@@ -359,5 +359,5 @@ export function refusalText(reason) {
     too_old: 'This firmware is too old to update itself',
     timeout: 'The OSSM did not answer',
   };
-  return t(texts[reason] ?? 'The OSSM refused the update ({reason})', { reason });
+  return formatMessage(texts[reason] ?? 'The OSSM refused the update ({reason})', { reason });
 }

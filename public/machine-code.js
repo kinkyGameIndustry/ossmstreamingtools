@@ -2,7 +2,7 @@
 // it on the machine (firmware 2.2.0 and later keeps it across restarts).
 
 import { token, escapeHtml } from './client.js';
-import { t } from './i18n.js';
+import { formatMessage } from './messages.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -13,7 +13,7 @@ async function call(method, body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const result = await response.json().catch(() => ({}));
-  if (response.status === 401) throw new Error(t('Token missing or incorrect: open the link the app shows'));
+  if (response.status === 401) throw new Error('Token missing or incorrect: open the link the app shows');
   if (!response.ok) throw Object.assign(new Error(result.error ?? `HTTP ${response.status}`), { state: result });
   return result;
 }
@@ -25,15 +25,15 @@ const randomCode = () => {
 
 export function setupMachineCode() {
   let state = null;
-  let message = null; // [English text or translated error, kind]
+  let message = null; // [text, kind]
 
   function render(next = state) {
     state = next;
     if (!state) return;
     const facts = [
-      [t('Code this app uses'), state.code ?? t('none yet')],
-      [t('Machine'), !state.connected ? t('Machine not connected') : state.inControl ? t('in control') : t('connected, not in control')],
-      [t('Change the code from here'), state.canChange ? t('Yes') : t('No (firmware 2.2.0 or newer)')],
+      ['Code this app uses', state.code ?? 'none yet'],
+      ['Machine', !state.connected ? 'Machine not connected' : state.inControl ? 'in control' : 'connected, not in control'],
+      ['Change the code from here', state.canChange ? 'Yes' : 'No (firmware 2.2.0 or newer)'],
     ];
     $('code-facts').innerHTML = facts.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join('');
     const ready = state.canChange && state.inControl;
@@ -50,12 +50,12 @@ export function setupMachineCode() {
   $('code-random').onclick = () => { $('code-new').value = randomCode(); render(); };
   $('code-change').onclick = async () => {
     const code = $('code-new').value;
-    if (!confirm(t('Change the OSSM control code to {code}? Viewers and other apps need the new code too.', { code }))) return;
-    message = [t('Changing…'), ''];
+    if (!confirm(formatMessage('Change the OSSM control code to {code}? Viewers and other apps need the new code too.', { code }))) return;
+    message = ['Changing…', ''];
     render();
     try {
       const result = await call('POST', { code });
-      message = [t('Changed: the OSSM and this app now use {code}', { code }), 'ok'];
+      message = [formatMessage('Changed: the OSSM and this app now use {code}', { code }), 'ok'];
       $('code-new').value = '';
       render(result);
     } catch (error) {
@@ -63,7 +63,6 @@ export function setupMachineCode() {
       render(error.state?.code !== undefined ? error.state : state);
     }
   };
-  addEventListener('langchange', () => render());
   refresh();
   setInterval(refresh, 5000);
 }

@@ -1,7 +1,5 @@
 # OSSM Tip Control
 
-**English** · [Nederlands](README.nl.md)
-
 > [!IMPORTANT]
 > **Intended only for my own fork of the OSSM firmware.** This app works exclusively with [kinkyGameIndustry/ossm](https://github.com/kinkyGameIndustry/ossm), my fork of [ossm-rs/ossm](https://github.com/ossm-rs/ossm), using the WebSocket control that only exists in that fork: release [v2.2.0](https://github.com/kinkyGameIndustry/ossm/releases/tag/v2.2.0) or newer, built from the branch [`feat/websocket-telemetry`](https://github.com/kinkyGameIndustry/ossm/tree/feat/websocket-telemetry). That firmware is not on the fork's `main` branch, which only holds its description. It does not work with the official ossm-rs firmware, the original OSSM firmware or other forks. This is not an official OSSM project, and no support is given for other setups. Use at your own risk.
 
@@ -24,16 +22,7 @@ Install **Node.js 22 or newer**. On macOS, double-click the right launcher, or r
 
 Keep the terminal window open. Run one environment at a time, because by default they all use port `4849` for viewer links. Use **STOP** to switch the motor off and **Ctrl+C** in the terminal to quit the app.
 
-[OBS setup](#set-up-obs) · [Viewer links](#control-by-a-tipper) · [Troubleshooting](#troubleshooting) · [Test environment](#virtual-test-environment) · [Language](#language)
-
-## Language
-
-The app is bilingual: **English** (default) and **Dutch**.
-
-- Choose the language with the **EN | NL** buttons in the panel or under **Settings → Language**. The choice is saved as `"language": "nl"` in the active configuration file and applies to the panel, the settings, the OBS overlay and the terminal messages.
-- To fix one page to a language, add `&lang=en` or `&lang=nl` to its link, for example `overlay.html#token=YOUR_TOKEN&lang=nl`.
-- A viewer with a personal control link gets the language of their browser and can switch with **EN | NL**.
-- The macOS launchers print their messages in the language of the configuration file.
+[OBS setup](#set-up-obs) · [Viewer links](#control-by-a-tipper) · [Troubleshooting](#troubleshooting) · [Test environment](#virtual-test-environment)
 
 ## Connect a real OSSM
 
@@ -73,7 +62,7 @@ Keep your configuration files, QR link and terminal output private. The Events A
 | Your own controls | The **Panel** link from the terminal, with `/panel.html` |
 | A viewer | Only the personal link with `/c/…` from the panel |
 
-`YOUR_TOKEN` is an example. Use the copy button or the **Overlay** link from the terminal. Add options after the token, for example `&side=right&scale=1.2&menu=1&lang=en`. The tip menu with amounts then appears on every site that shows this OBS source.
+`YOUR_TOKEN` is an example. Use the copy button or the **Overlay** link from the terminal. Add options after the token, for example `&side=right&scale=1.2&menu=1`. The tip menu with amounts then appears on every site that shows this OBS source.
 
 Does OBS run on another computer? `127.0.0.1` always refers to the computer on which you open the link. On a trusted local network you can set `server.host` to `0.0.0.0`, restart the app and use the local IP address of the app's computer. That also makes the panel reachable on that network. Keep the test environment local.
 
@@ -104,7 +93,6 @@ and is stored in the file of the chosen environment. The server checks and clamp
 
 | Category | What you set here |
 |---|---|
-| Language | English or Dutch for the panel, settings, overlay and messages |
 | Comfort limits | Speed, depth range, stroke length, ramp-up and acceleration for mouse control and the depth test |
 | Behavior & queue | Idle behavior, resuming, M5 remote, tips during a pause and maximum queue length |
 | Tip menu | Token range, pattern, motion, duration and what happens on a next tip |
@@ -186,7 +174,6 @@ more tokens with the example menu, approve in the panel, and click *Open the new
 - `goals`: consecutive targets in tokens. With `action`, an action is queued as soon as the goal is reached.
 - `idle`: optional. An action for when the queue is empty, otherwise the machine pauses.
 - `sites.<site>.tokenValue`: conversion factor when you stream on several sites at once.
-- `language`: `"en"` (default) or `"nl"`.
 
 The available patterns come from the connected firmware. After a firmware change, check that the patterns in your tip menu are still available.
 
@@ -268,7 +255,7 @@ pause via the M5 remote, frozen network (the heartbeat stops the machine), Wi-Fi
 keeps the code and changing the code, motor fault, a burst of tips, STOP within 0.3 s, slow resume after a pause,
 pause during a rest moment of Stop'n'Go, invalid settings, settings that apply right away,
 and control by a tipper through the public server (one-time link, second device refused,
-limits, taking control away, and the viewer page in both languages).
+limits, taking control away, and the viewer page).
 Check in the test output which firmware tests were skipped.
 
 **Testing firmware changes:** put a firmware checkout in `firmware/ossm` and build from it:

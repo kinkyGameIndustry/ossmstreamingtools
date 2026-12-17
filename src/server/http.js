@@ -9,7 +9,6 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
 import { motionRange, orientDepth } from '../ossm/link.js';
-import { t } from '../i18n.js';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -23,7 +22,7 @@ const MAX_BODY = 64 * 1024;
 // A firmware update image is about 1.6 MB; the machine's slots hold 1.9 MB
 const MAX_FIRMWARE = 4 * 1024 * 1024;
 
-export function startHttpServer({ tunnel, host, port, token, publicDir, engine, link, firmware, onTip, onCode, onLanguage, getSettings, saveSettings, machineCode, onChangeCode }) {
+export function startHttpServer({ tunnel, host, port, token, publicDir, engine, link, firmware, onTip, onCode, getSettings, saveSettings, machineCode, onChangeCode }) {
   const clients = new Set();
   let lastMotion = null;
   let lastMotionSent = 0;
@@ -93,7 +92,6 @@ export function startHttpServer({ tunnel, host, port, token, publicDir, engine, 
     'control-refuse': (body) => engine.remote.refuse(body?.id),
     'control-revoke': (body) => engine.remote.revoke(body?.id),
     code: (body) => onCode(body?.code),
-    language: (body) => onLanguage(body?.language),
   };
 
   const server = createServer(async (req, res) => {
@@ -149,8 +147,7 @@ export function startHttpServer({ tunnel, host, port, token, publicDir, engine, 
         if (!action) return send(res, 404, { error: 'unknown action' });
         const body = await readBody(req);
         const error = action(body);
-        // Actions return English error texts: the panel gets them in the server language
-        return send(res, error ? 409 : 200, error ? { error: t(error) } : { ok: true });
+        return send(res, error ? 409 : 200, error ? { error } : { ok: true });
       }
 
       // Static files
@@ -190,7 +187,6 @@ function motionData(motion, range, reversed) {
 async function firmwareApi(req, res, action, firmware) {
   if (action === '' && req.method === 'GET') return send(res, 200, firmware.status());
   if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
-  // Errors are already translated (ossm/firmware.js)
   const started = (promise) => {
     promise.catch(() => {}); // reported in the status
     send(res, 202, firmware.status());
@@ -214,7 +210,7 @@ async function readRaw(req, limit) {
   const chunks = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > limit) throw new Error(t('The file is too large'));
+    if (size > limit) throw new Error('The file is too large');
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);

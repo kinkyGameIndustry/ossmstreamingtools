@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title data-i18n>Virtual stream</title>
+<title>Virtual stream</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   /* What OBS sends out: a (fake) camera picture with the overlay Browser Source on top,
@@ -26,16 +26,10 @@
 <body>
 <div id="canvas">
   <div id="camera"></div>
-  <div id="label"><span>LIVE</span><b data-i18n style="font-weight:inherit">camera (simulated)</b></div>
+  <div id="label"><span>LIVE</span><b style="font-weight:inherit">camera (simulated)</b></div>
   <iframe id="overlay" allowtransparency="true"></iframe>
 </div>
 <script type="module">
-  import { initLang } from '/i18n.js';
-  import '/i18n/nl-sim.js';
-
-  // No language switch here (this is the broadcast picture): ?lang= from the
-  // dashboard, else the language last chosen on this site or the browser's.
-  initLang({ browser: true });
   const fit = () => {
     const s = Math.min(innerWidth / 1920, innerHeight / 1080);
     const c = document.getElementById('canvas');

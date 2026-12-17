@@ -117,9 +117,10 @@ let samples;
 before(async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ossm-sim-'));
   const configPath = join(dir, 'config.json');
-  writeFileSync(configPath, JSON.stringify(makeConfig({
+  const config = makeConfig({
     APP_PORT: PORTS.app, REMOTE_PORT: PORTS.remote, OSSM_WS_URL: `ws://127.0.0.1:${PORTS.ossm}/ws`, CAM_URL: CAM,
-  })));
+  });
+  writeFileSync(configPath, JSON.stringify({ ...config, language: 'nl' }));
   run('sim/virtual-ossm/server.js', {
     PORT: PORTS.ossm, OSSM_KEY: SIM.key, OSSM_FIRST_CODE: SIM.firstCode,
     OSSM_ADVERTISED_MIN_POSITION: 5, OSSM_ADVERTISED_MAX_POSITION: 205,
@@ -146,6 +147,8 @@ const m = () => machineState.value;
 test('the app connects to the virtual OSSM and takes control, on hold', async () => {
   await waitFor('in control', () => s().machine.inControl);
   assert.equal(s().hold.reason, 'not-started');
+  assert.equal(s().hold.text, 'Not started yet');
+  assert.equal((await getSettings()).settings.language, undefined);
   console.log(`  machine engine: ${m().engineKind}`);
 });
 
@@ -316,7 +319,7 @@ test('STOP brings the machine to a standstill within 0.3 s', async (t) => {
   assert.ok(moving.length < 10);
 });
 
-test('HERVAT after a pause starts slowly instead of at the old speed', async (t) => {
+test('Resuming after a pause starts slowly instead of at the old speed', async (t) => {
   if (!firmwareFixed()) return t.skip('firmware fix not built (npm run sim:build:local)');
   await playingAgain();
   await app('pause');
@@ -409,20 +412,20 @@ test('a tipper buys control, opens the one-time link and drives the machine with
   const page = await fetch(`${REMOTE}${path}`);
   assert.equal(page.status, 200);
   assert.match(page.headers.get('content-security-policy'), /default-src 'none'/);
-  // Language core, Dutch texts and pattern help inlined as one classic script
+  // Message formatter and pattern help inlined as one classic script
   const html = await page.text();
-  assert.match(html, /function initLang/);
-  assert.match(html, /'Kies wat de machine doet'/);
-  assert.doesNotMatch(html, /__I18N__|__PATTERN_HELP__|^\s*(import|export) /m);
+  assert.match(html, /function formatMessage/);
+  assert.match(html, /Choose what the machine does/);
+  assert.doesNotMatch(html, /__MESSAGES__|__PATTERN_HELP__|^\s*(import|export) /m);
 
-  // First device gets it, a second device does not (errors in the viewer's language)
+  // First device gets it, a second device does not
   const claim = await post(`${REMOTE}${path}/claim`, {});
   assert.ok(claim.secret);
   const other = await fetch(`${REMOTE}${path}/claim`, { method: 'POST', body: '{}' });
   assert.equal(other.status, 409);
   assert.match((await other.json()).error, /another device/);
-  const otherDutch = await fetch(`${REMOTE}${path}/claim`, { method: 'POST', body: '{"lang":"nl"}' });
-  assert.match((await otherDutch.json()).error, /ander apparaat/);
+  const otherWithLegacyLanguage = await fetch(`${REMOTE}${path}/claim`, { method: 'POST', body: '{"lang":"nl"}' });
+  assert.match((await otherWithLegacyLanguage.json()).error, /another device/);
   const sneaky = await fetch(`${REMOTE}${path}/events?secret=wrong`);
   assert.equal(sneaky.status, 403);
 

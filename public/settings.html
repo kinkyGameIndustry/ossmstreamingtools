@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title data-i18n>Tip Control Settings</title>
+<title>Tip Control Settings</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   :root {
@@ -92,32 +92,32 @@
 <body>
 <main>
   <header>
-    <h1 data-i18n>Settings</h1>
-    <a id="back" href="panel.html" data-i18n>← Control panel</a>
+    <h1>Settings</h1>
+    <a id="back" href="panel.html">← Control panel</a>
   </header>
 
   <nav class="card" id="categories" aria-label="Settings"></nav>
   <select id="category" aria-label="Category"></select>
   <section class="card" id="page-comfort">
-    <h2 data-i18n>Comfort limits</h2>
+    <h2>Comfort limits</h2>
     <details class="safety">
-      <summary data-i18n>Before you start · Safety and pausing</summary>
+      <summary>Before you start · Safety and pausing</summary>
     <ul>
-      <li data-i18n>Tip control only starts after <strong>START</strong> in the panel. You start the depth test separately.</li>
-      <li data-i18n><strong>PAUSE</strong> and <strong>STOP</strong> always work. After your own pause or stop, nothing resumes by itself.</li>
-      <li data-i18n>If the connection drops or the app freezes, the machine stops by itself within 2 seconds. START is needed after that.</li>
-      <li data-i18n>START is not possible while the machine has a fault.</li>
-      <li data-i18n>Everything stays within your comfort limits below, and within the limits of the machine.</li>
+      <li>Tip control only starts after <strong>START</strong> in the panel. You start the depth test separately.</li>
+      <li><strong>PAUSE</strong> and <strong>STOP</strong> always work. After your own pause or stop, nothing resumes by itself.</li>
+      <li>If the connection drops or the app freezes, the machine stops by itself within 2 seconds. START is needed after that.</li>
+      <li>START is not possible while the machine has a fault.</li>
+      <li>Everything stays within your comfort limits below, and within the limits of the machine.</li>
     </ul>
     </details>
-    <p class="intro" data-i18n>Minimum and maximum depth limit the deepest point of the stroke. The stroke length sets how far the OSSM then pulls back.</p>
+    <p class="intro">Minimum and maximum depth limit the deepest point of the stroke. The stroke length sets how far the OSSM then pulls back.</p>
     <div id="limits"></div>
     <div id="depth-preview" class="depth-preview">
-      <h2 id="depth-heading" data-i18n>Depth range</h2>
+      <h2 id="depth-heading">Depth range</h2>
       <div class="controls">
-        <label class="check"><input id="depth-switch" type="checkbox" role="switch" disabled> <span data-i18n>Live depth test</span></label>
+        <label class="check"><input id="depth-switch" type="checkbox" role="switch" disabled> <span>Live depth test</span></label>
       </div>
-      <p class="hint" data-i18n>Choose minimum or maximum to test that point slowly. The OSSM keeps its calibration when pausing and switching targets. After a motor stop it calibrates first. Tip control stays paused until you resume it in the panel.</p>
+      <p class="hint">Choose minimum or maximum to test that point slowly. The OSSM keeps its calibration when pausing and switching targets. After a motor stop it calibrates first. Tip control stays paused until you resume it in the panel.</p>
       <div class="endpoints">
         <button id="depth-select-min" type="button" aria-pressed="false" disabled>Minimum —</button>
         <button id="depth-select-max" type="button" aria-pressed="true" disabled>Maximum —</button>
@@ -127,10 +127,10 @@
           <div id="depth-band" class="depth-band"></div>
           <span id="depth-position-marker" class="depth-position" hidden></span>
         </div>
-        <input id="minDepth" type="range" min="0" max="1" step="0.001" value="0.1" aria-label="Minimum depth" data-i18n-attr="aria-label" disabled>
-        <input id="maxDepth" type="range" min="0" max="1" step="0.001" value="0.8" aria-label="Maximum depth" data-i18n-attr="aria-label" disabled>
+        <input id="minDepth" type="range" min="0" max="1" step="0.001" value="0.1" aria-label="Minimum depth" disabled>
+        <input id="maxDepth" type="range" min="0" max="1" step="0.001" value="0.8" aria-label="Maximum depth" disabled>
       </div>
-      <div class="axis"><span data-i18n>0% least deep</span><span data-i18n>100% deepest</span></div>
+      <div class="axis"><span>0% least deep</span><span>100% deepest</span></div>
       <div class="readings">
         <output id="depth-target">Target —</output>
         <output id="depth-position" aria-live="off">OSSM position —</output>
@@ -138,85 +138,85 @@
       <p id="depth-firmware-target" class="hint" hidden></p>
       <p id="depth-status" class="hint" role="status">Loading machine data…</p>
     </div>
-    <h2 style="margin-top:16px" data-i18n>Ramp-up</h2>
-    <p class="intro" data-i18n>How quickly speed, depth and stroke may change. Lower is gentler.</p>
+    <h2 style="margin-top:16px">Ramp-up</h2>
+    <p class="intro">How quickly speed, depth and stroke may change. Lower is gentler.</p>
     <div id="ramps"></div>
   </section>
 
   <section class="card" id="page-behavior" hidden>
-    <h2 data-i18n>Behavior &amp; queue</h2>
-    <p class="intro" data-i18n>How tip control responds. The recommended choices are the safest.</p>
+    <h2>Behavior &amp; queue</h2>
+    <p class="intro">How tip control responds. The recommended choices are the safest.</p>
     <div id="behavior"></div>
     <div id="idle-editor" class="rows" style="margin-top:10px"></div>
     <div class="slider" style="margin-top:14px">
-      <label for="maxQueue" data-i18n>Maximum queue</label>
+      <label for="maxQueue">Maximum queue</label>
       <input id="maxQueue" type="range" min="1" max="100" step="1">
       <output for="maxQueue"></output>
     </div>
-    <p class="hint" data-i18n>Tips beyond this queue still count towards goals, but are not carried out.</p>
+    <p class="hint">Tips beyond this queue still count towards goals, but are not carried out.</p>
   </section>
 
   <section class="card" id="page-tips" hidden>
-    <h2 data-i18n>Tip menu</h2>
-    <p class="intro" data-i18n>With a range of 25 to 49 tokens, a tip of 30 picks this action.
+    <h2>Tip menu</h2>
+    <p class="intro">With a range of 25 to 49 tokens, a tip of 30 picks this action.
       <strong>Queue</strong>: joins at the back. <strong>Replace</strong>: takes over the current action.
       <strong>Add time</strong>: the same action that is already running gets extra time.</p>
     <div id="menu" class="rows"></div>
-    <p style="margin:10px 0 0"><button id="add-item" data-i18n>+ Add action</button></p>
+    <p style="margin:10px 0 0"><button id="add-item">+ Add action</button></p>
   </section>
 
   <section class="card" id="page-links" hidden>
-    <h2 data-i18n>Viewer links</h2>
-    <p class="intro" data-i18n>With a tip menu row of the type <strong>Control by tipper</strong>, a viewer buys time
+    <h2>Viewer links</h2>
+    <p class="intro">With a tip menu row of the type <strong>Control by tipper</strong>, a viewer buys time
       to operate the machine themselves through a one-time link. The link works on one device. Your PAUSE and STOP always take priority,
       and in the panel you can take back control at any time.</p>
     <div id="remote"></div>
   </section>
 
   <section class="card" id="page-goals" hidden>
-    <h2 data-i18n>Tip goals</h2>
-    <p class="intro" data-i18n>Consecutive goals in tokens. A reward joins the queue as soon as the goal is reached.</p>
+    <h2>Tip goals</h2>
+    <p class="intro">Consecutive goals in tokens. A reward joins the queue as soon as the goal is reached.</p>
     <div id="goals" class="rows"></div>
-    <p style="margin:10px 0 0"><button id="add-goal" data-i18n>+ Add goal</button></p>
+    <p style="margin:10px 0 0"><button id="add-goal">+ Add goal</button></p>
   </section>
 
   <section class="card" id="page-sites" hidden>
-    <h2 data-i18n>Sites</h2>
-    <p class="intro" data-i18n>At factor 1, a tip of 50 tokens counts as 50 points. At factor 2 that becomes 100 points.</p>
+    <h2>Sites</h2>
+    <p class="intro">At factor 1, a tip of 50 tokens counts as 50 points. At factor 2 that becomes 100 points.</p>
     <div id="sites"></div>
   </section>
 
   <section class="card" id="page-overlay" hidden>
-    <h2 data-i18n>OBS overlay</h2>
+    <h2>OBS overlay</h2>
     <div id="obs-source"></div>
-    <p class="intro" data-i18n>Choose what viewers see in your stream.</p>
+    <p class="intro">Choose what viewers see in your stream.</p>
     <div id="overlay"></div>
   </section>
 
   <section class="card" id="page-code" hidden>
-    <h2 data-i18n>Control code</h2>
-    <p class="intro" data-i18n>The OSSM only takes commands from an app that knows its six-digit control code. Firmware 2.2.0 and later keeps the code across restarts and updates, so you set it here once.</p>
+    <h2>Control code</h2>
+    <p class="intro">The OSSM only takes commands from an app that knows its six-digit control code. Firmware 2.2.0 and later keeps the code across restarts and updates, so you set it here once.</p>
     <dl id="code-facts" class="fw-facts"></dl>
     <div class="fw-actions">
-      <input id="code-new" type="text" inputmode="numeric" maxlength="6" placeholder="6 digits" data-i18n-attr="placeholder" autocomplete="off" style="width:9em">
-      <button id="code-random" data-i18n>Random</button>
-      <button id="code-change" class="primary" disabled data-i18n>Change on the OSSM</button>
+      <input id="code-new" type="text" inputmode="numeric" maxlength="6" placeholder="6 digits" autocomplete="off" style="width:9em">
+      <button id="code-random">Random</button>
+      <button id="code-change" class="primary" disabled>Change on the OSSM</button>
     </div>
     <p id="code-status" class="hint" role="status"></p>
     <ul class="hint fw-safety">
-      <li data-i18n>The machine must stand still. The new code is stored on the OSSM and in this app.</li>
-      <li data-i18n>The viewer on ossm.local and other apps need the new code too.</li>
-      <li data-i18n>Older firmware makes a new code at every start: enter that one in the control panel.</li>
+      <li>The machine must stand still. The new code is stored on the OSSM and in this app.</li>
+      <li>The viewer on ossm.local and other apps need the new code too.</li>
+      <li>Older firmware makes a new code at every start: enter that one in the control panel.</li>
     </ul>
   </section>
 
   <section class="card" id="page-firmware" hidden>
-    <h2 data-i18n>OSSM firmware</h2>
-    <p class="intro" data-i18n>Update the firmware of your OSSM over WiFi. The update comes from the releases of the OSSM fork this app is made for.</p>
+    <h2>OSSM firmware</h2>
+    <p class="intro">Update the firmware of your OSSM over WiFi. The update comes from the releases of the OSSM fork this app is made for.</p>
     <dl id="fw-current" class="fw-facts"></dl>
     <p id="fw-note" class="hint"></p>
     <div class="fw-actions">
-      <button id="fw-check" data-i18n>Check for updates</button>
+      <button id="fw-check">Check for updates</button>
       <button id="fw-install" class="primary" hidden></button>
     </div>
     <p id="fw-latest" class="hint" hidden></p>
@@ -225,50 +225,38 @@
       <span id="fw-phase" role="status"></span>
     </div>
     <details class="fw-file">
-      <summary data-i18n>Install a file</summary>
-      <p class="hint" data-i18n>Choose the update image for your board: the file ending in <code>-ota.bin</code> from the release page. The OSSM checks that it fits its board before installing it.</p>
+      <summary>Install a file</summary>
+      <p class="hint">Choose the update image for your board: the file ending in <code>-ota.bin</code> from the release page. The OSSM checks that it fits its board before installing it.</p>
       <div class="fw-actions">
         <input id="fw-file" type="file" accept=".bin,application/octet-stream">
-        <button id="fw-upload" data-i18n disabled>Install file</button>
+        <button id="fw-upload" disabled>Install file</button>
       </div>
     </details>
     <ul class="hint fw-safety">
-      <li data-i18n>The machine stops and restarts during the update. Tips wait until you press START again.</li>
-      <li data-i18n>Keep the OSSM powered and on WiFi until it is back (about a minute).</li>
-      <li data-i18n>If the new firmware does not start properly, the OSSM goes back to the previous firmware by itself.</li>
+      <li>The machine stops and restarts during the update. Tips wait until you press START again.</li>
+      <li>Keep the OSSM powered and on WiFi until it is back (about a minute).</li>
+      <li>If the new firmware does not start properly, the OSSM goes back to the previous firmware by itself.</li>
     </ul>
-  </section>
-
-  <section class="card" id="page-language" hidden>
-    <h2 data-i18n>Language</h2>
-    <p class="intro" data-i18n>The language of the panel, these settings, the OBS overlay and the app's messages. A viewer's control page follows the language of the viewer's own browser.</p>
-    <fieldset style="margin:0"><legend data-i18n>Language</legend>
-      <div id="language" class="choices" style="grid-template-columns:1fr 1fr"></div>
-    </fieldset>
-    <p class="hint" style="margin-top:10px" data-i18n>This page switches right away. Save all to use the language in the panel and the overlay too.</p>
   </section>
 </main>
 
 <div id="bar">
   <div class="inner">
     <span id="status" role="status">Loading…</span>
-    <button id="reset" disabled data-i18n>Discard changes</button>
-    <button id="save" class="primary" disabled data-i18n>Save all</button>
+    <button id="reset" disabled>Discard changes</button>
+    <button id="save" class="primary" disabled>Save all</button>
   </div>
   <ul id="errors" style="max-width:900px;margin:6px auto 0"></ul>
 </div>
 
 <script type="module">
   import { token, escapeHtml } from './client.js';
-  import { LANGUAGES, initLang, followServerLang, setLang, getLang, t } from './i18n.js';
-  import './i18n/nl-settings.js';
-  import './i18n/nl-patterns.js';
+  import { formatMessage } from './messages.js';
   import { setupDepthPreview } from './depth-preview.js';
   import { setupNavigation } from './settings-nav.js';
   import { setupFirmware } from './firmware.js';
   import { setupMachineCode } from './machine-code.js';
 
-  initLang();
   const $ = (id) => document.getElementById(id);
   const { setDepthLimits, stop } = setupDepthPreview((limits) => {
     Object.assign(s.limits, limits);
@@ -284,7 +272,6 @@
   let patternDetails = new Map();
   let dirty = false;
   let saving = false;
-  let shownStatus = ['', ''];
 
   const api = async (method, body) => {
     const r = await fetch('/api/settings', {
@@ -297,13 +284,10 @@
   };
   const clone = (v) => JSON.parse(JSON.stringify(v));
   const pct = (v) => `${Math.round(v * 100)}%`;
-  const locale = () => getLang() === 'nl' ? 'nl-BE' : 'en';
   const markDirty = () => { dirty = true; status('Unsaved changes'); };
-  // Texts are stored in English and translated when shown, so a language switch can redo them.
   function status(textValue, kind = '') {
-    shownStatus = [textValue, kind];
     $('save').disabled = $('reset').disabled = !dirty || saving;
-    $('status').textContent = t(textValue);
+    $('status').textContent = textValue;
     $('status').className = kind;
   }
   status('Loading…');
@@ -330,7 +314,7 @@
       ['maxStroke', 'Maximum stroke length', 0.05, 1, 0.8],
     ];
     for (const [key, label, min, max, def] of defs) {
-      slider($('limits'), { id: key, label: t(label), min, max, step: 0.01, get: () => l[key] ?? def, set: (v) => { l[key] = v; }, format: pct });
+      slider($('limits'), { id: key, label, min, max, step: 0.01, get: () => l[key] ?? def, set: (v) => { l[key] = v; }, format: pct });
     }
     const ramps = [
       ['speedRampPerSecond', 'Speed', 0.15],
@@ -339,14 +323,14 @@
     ];
     for (const [key, label, def] of ramps) {
       slider($('ramps'), {
-        id: key, label: t(label), min: 0.02, max: 0.5, step: 0.01, get: () => l[key] ?? def, set: (v) => { l[key] = v; },
+        id: key, label, min: 0.02, max: 0.5, step: 0.01, get: () => l[key] ?? def, set: (v) => { l[key] = v; },
         format: (v) => `${Math.round(v * 100)}%/s`,
       });
     }
     slider($('limits'), {
-      id: 'manualAcceleration', label: t('Acceleration for mouse control and depth test'), min: 0.01, max: 0.5, step: 0.01,
+      id: 'manualAcceleration', label: 'Acceleration for mouse control and depth test', min: 0.01, max: 0.5, step: 0.01,
       get: () => l.manualAcceleration ?? 0.1, set: (v) => { l.manualAcceleration = v; },
-      format: (v) => `${(v * 30000).toLocaleString(locale(), { maximumFractionDigits: 0 })} mm/s²`,
+      format: (v) => `${(v * 30000).toLocaleString('en', { maximumFractionDigits: 0 })} mm/s²`,
     });
     setDepthLimits(l.minDepth ?? 0.1, l.maxDepth ?? 0.8);
   }
@@ -373,10 +357,10 @@
 
   function renderBehavior() {
     $('behavior').innerHTML = BEHAVIOR.map(([key, legend, options]) => `
-      <fieldset><legend>${t(legend)}</legend><div class="choices">
+      <fieldset><legend>${legend}</legend><div class="choices">
         ${options.map(([value, title, help, recommended]) => `
           <label class="choice"><input type="radio" name="${key}" value="${value}" ${s.behavior[key] === value ? 'checked' : ''}>
-            <span>${t(title)}${recommended ? `<span class="tag">${t('recommended')}</span>` : ''}<small>${t(help)}</small></span></label>`).join('')}
+            <span>${title}${recommended ? `<span class="tag">recommended</span>` : ''}<small>${help}</small></span></label>`).join('')}
       </div></fieldset>`).join('');
     for (const input of $('behavior').querySelectorAll('input[type=radio]')) {
       input.onchange = () => { s.behavior[input.name] = input.value; markDirty(); renderIdle(); };
@@ -392,13 +376,13 @@
     const show = s.behavior.whenIdle === 'idle-pattern';
     $('idle-editor').style.display = show ? '' : 'none';
     if (!show) return;
-    s.idle ??= { name: t('Idle pattern'), pattern: patterns[0] ?? 'Simple Stroke', speed: 0.1, depth: 0.4, stroke: 0.3, sensation: 0, seconds: 30 };
+    s.idle ??= { name: 'Idle pattern', pattern: patterns[0] ?? 'Simple Stroke', speed: 0.1, depth: 0.4, stroke: 0.3, sensation: 0, seconds: 30 };
     $('idle-editor').innerHTML = '';
     $('idle-editor').append(actionRow(s.idle, { amounts: false, remove: false, title: false }));
   }
 
   // ---- Rows (tip menu, idle, goals) ----
-  function field(label, html, cls = '') { return `<label class="${cls}">${t(label)}${html}</label>`; }
+  function field(label, html, cls = '') { return `<label class="${cls}">${label}${html}</label>`; }
   function patternSelect(value) {
     const list = patterns.length ? patterns : [value].filter(Boolean);
     const options = list.includes(value) ? list : [value, ...list].filter(Boolean);
@@ -421,10 +405,10 @@
       field('Sensation', num('sensation', item.sensation ?? 0, -1, 1, 0.1)),
       field('Seconds', num('seconds', item.seconds ?? 30, 1, 3600, 1)),
       amounts ? field('With multiple tips', `<select data-k="mode">
-        <option value="queue" ${item.mode === 'queue' || !item.mode ? 'selected' : ''}>${t('Queue')}</option>
-        <option value="replace" ${item.mode === 'replace' ? 'selected' : ''}>${t('Replace')}</option>
-        <option value="stack" ${item.mode === 'stack' ? 'selected' : ''}>${t('Add time')}</option></select>`) : '',
-      remove ? `<button class="remove" type="button">${t('Remove')}</button>` : '',
+        <option value="queue" ${item.mode === 'queue' || !item.mode ? 'selected' : ''}>Queue</option>
+        <option value="replace" ${item.mode === 'replace' ? 'selected' : ''}>Replace</option>
+        <option value="stack" ${item.mode === 'stack' ? 'selected' : ''}>Add time</option></select>`) : '',
+      remove ? `<button class="remove" type="button">Remove</button>` : '',
     ].join('');
     for (const input of row.querySelectorAll('[data-k]')) {
       input.oninput = input.onchange = () => {
@@ -448,9 +432,9 @@
       field('Max tokens', num('max', item.max, 1, 1000000, 1)),
       field('Minutes of control', `<input type="number" data-k="minutes" value="${Math.round((item.seconds ?? 180) / 6) / 10}" min="0.5" max="60" step="0.5">`),
       field('With multiple tips', `<select data-k="mode">
-        <option value="queue" ${item.mode !== 'replace' ? 'selected' : ''}>${t('Queue')}</option>
-        <option value="replace" ${item.mode === 'replace' ? 'selected' : ''}>${t('Replaces a regular action')}</option></select>`, 'wide'),
-      `<button class="remove" type="button">${t('Remove')}</button>`,
+        <option value="queue" ${item.mode !== 'replace' ? 'selected' : ''}>Queue</option>
+        <option value="replace" ${item.mode === 'replace' ? 'selected' : ''}>Replaces a regular action</option></select>`, 'wide'),
+      `<button class="remove" type="button">Remove</button>`,
     ].join('');
     for (const input of row.querySelectorAll('[data-k]')) {
       input.oninput = input.onchange = () => {
@@ -473,7 +457,7 @@
       const summary = document.createElement('summary');
       function describe() {
         const amount = item.min === item.max ? item.min : `${item.min}–${item.max}`;
-        summary.innerHTML = `<span>${escapeHtml(item.name || t('Name missing'))}<small>${escapeHtml(amount)} tokens · ${escapeHtml(item.seconds)} s</small></span>`;
+        summary.innerHTML = `<span>${escapeHtml(item.name || 'Name missing')}<small>${escapeHtml(amount)} tokens · ${escapeHtml(item.seconds)} s</small></span>`;
       }
       describe();
       wrap.append(summary);
@@ -481,12 +465,12 @@
       wrap.addEventListener('change', describe);
       const type = document.createElement('label');
       type.className = 'check';
-      type.innerHTML = `${t('Type')} <select style="width:auto"><option value="action">${t('Action (pattern)')}</option><option value="control">${t('Control by tipper')}</option></select>`;
+      type.innerHTML = `Type <select style="width:auto"><option value="action">Action (pattern)</option><option value="control">Control by tipper</option></select>`;
       const select = type.querySelector('select');
       select.value = item.type === 'control' ? 'control' : 'action';
       select.onchange = () => {
         if (select.value === 'control') {
-          s.tipMenu[i] = { type: 'control', name: t('Control'), min: item.min, max: item.max, seconds: 180, mode: 'queue' };
+          s.tipMenu[i] = { type: 'control', name: 'Control', min: item.min, max: item.max, seconds: 180, mode: 'queue' };
         } else {
           s.tipMenu[i] = { type: 'action', name: item.name, min: item.min, max: item.max, pattern: patterns[0] ?? 'Simple Stroke', speed: 0.3, depth: 0.6, stroke: 0.5, sensation: 0, seconds: 30, mode: 'queue' };
         }
@@ -495,7 +479,7 @@
       wrap.append(type, item.type === 'control' ? controlRow(item, remove) : actionRow(item, { amounts: true, remove: true, onRemove: remove }));
       $('menu').append(wrap);
     });
-    if (!s.tipMenu.length) $('menu').innerHTML = `<p class="hint">${t('No actions yet: tips then only count towards goals.')}</p>`;
+    if (!s.tipMenu.length) $('menu').innerHTML = `<p class="hint">No actions yet: tips then only count towards goals.</p>`;
   }
 
   function renderGoals() {
@@ -507,11 +491,11 @@
       row.innerHTML = [
         field('Name', `<input type="text" data-k="name" value="${escapeHtml(goal.name ?? '')}" maxlength="60">`, 'wide'),
         field('Tokens', num('tokens', goal.tokens, 1, 10000000, 1)),
-        field('Reward', `<select data-k="reward"><option value="">${t('No reward')}</option>${(patterns.length ? patterns : [reward?.pattern].filter(Boolean))
+        field('Reward', `<select data-k="reward"><option value="">No reward</option>${(patterns.length ? patterns : [reward?.pattern].filter(Boolean))
           .map((p) => `<option ${reward?.pattern === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')}</select>`, 'wide'),
         reward ? field('Speed %', `<input type="number" data-r="speed" value="${Math.round((reward.speed ?? 0.3) * 100)}" min="0" max="100">`) : '',
         reward ? field('Seconds', `<input type="number" data-r="seconds" value="${reward.seconds ?? 60}" min="1" max="3600">`) : '',
-        `<button class="remove" type="button">${t('Remove')}</button>`,
+        `<button class="remove" type="button">Remove</button>`,
       ].join('');
       row.querySelector('[data-k=name]').oninput = (e) => { goal.name = e.target.value; markDirty(); };
       row.querySelector('[data-k=tokens]').oninput = (e) => { goal.tokens = Number(e.target.value); markDirty(); };
@@ -528,7 +512,7 @@
       row.querySelector('.remove').onclick = () => { s.goals.splice(i, 1); markDirty(); renderGoals(); };
       $('goals').append(row);
     });
-    if (!s.goals.length) $('goals').innerHTML = `<p class="hint">${t('No goals.')}</p>`;
+    if (!s.goals.length) $('goals').innerHTML = `<p class="hint">No goals.</p>`;
   }
 
   function renderSites(siteNames) {
@@ -546,28 +530,28 @@
   function renderOverlay() {
     const o = s.overlay;
     $('overlay').innerHTML = `
-      <fieldset style="margin:0"><legend>${t('Position')}</legend><div class="choices" style="grid-template-columns:1fr 1fr">
-        <label class="choice"><input type="radio" name="side" value="left" ${o.side === 'left' ? 'checked' : ''}><span>${t('Bottom left')}</span></label>
-        <label class="choice"><input type="radio" name="side" value="right" ${o.side === 'right' ? 'checked' : ''}><span>${t('Bottom right')}</span></label>
+      <fieldset style="margin:0"><legend>Position</legend><div class="choices" style="grid-template-columns:1fr 1fr">
+        <label class="choice"><input type="radio" name="side" value="left" ${o.side === 'left' ? 'checked' : ''}><span>Bottom left</span></label>
+        <label class="choice"><input type="radio" name="side" value="right" ${o.side === 'right' ? 'checked' : ''}><span>Bottom right</span></label>
       </div></fieldset>
-      <label class="check"><input type="checkbox" data-o="showTips" ${o.showTips ? 'checked' : ''}> ${t('Show latest tips')}</label>
-      <label class="check"><input type="checkbox" data-o="showNames" ${o.showNames ? 'checked' : ''}> ${t('Show tipper names (otherwise "someone")')}</label>
-      <label class="check"><input type="checkbox" data-o="showStroke" ${o.showStroke ? 'checked' : ''}> ${t('Show live stroke bar')}</label>
-      <label class="check"><input type="checkbox" data-o="showMenu" ${o.showMenu ? 'checked' : ''}> ${t('Show tip menu with amounts')} <span class="hint">${t('(leave off when multistreaming)')}</span></label>`;
+      <label class="check"><input type="checkbox" data-o="showTips" ${o.showTips ? 'checked' : ''}> Show latest tips</label>
+      <label class="check"><input type="checkbox" data-o="showNames" ${o.showNames ? 'checked' : ''}> Show tipper names (otherwise "someone")</label>
+      <label class="check"><input type="checkbox" data-o="showStroke" ${o.showStroke ? 'checked' : ''}> Show live stroke bar</label>
+      <label class="check"><input type="checkbox" data-o="showMenu" ${o.showMenu ? 'checked' : ''}> Show tip menu with amounts <span class="hint">(leave off when multistreaming)</span></label>`;
     for (const input of $('overlay').querySelectorAll('[name=side]')) input.onchange = () => { o.side = input.value; markDirty(); };
     for (const input of $('overlay').querySelectorAll('[data-o]')) input.onchange = () => { o[input.dataset.o] = input.checked; markDirty(); };
-    slider($('overlay'), { id: 'scale', label: t('Size'), min: 0.5, max: 2.5, step: 0.05, get: () => o.scale, set: (v) => { o.scale = v; }, format: (v) => `${Math.round(v * 100)}%` });
+    slider($('overlay'), { id: 'scale', label: 'Size', min: 0.5, max: 2.5, step: 0.05, get: () => o.scale, set: (v) => { o.scale = v; }, format: (v) => `${Math.round(v * 100)}%` });
   }
 
   function renderRemote() {
     const r = s.remoteControl;
-    const radios = (name, legend, options) => `<fieldset><legend>${t(legend)}</legend><div class="choices">${options.map(([value, title, help, recommended]) => `
+    const radios = (name, legend, options) => `<fieldset><legend>${legend}</legend><div class="choices">${options.map(([value, title, help, recommended]) => `
       <label class="choice"><input type="radio" name="rc-${name}" value="${value}" ${r[name] === value ? 'checked' : ''}>
-        <span>${t(title)}${recommended ? `<span class="tag">${t('recommended')}</span>` : ''}<small>${t(help)}</small></span></label>`).join('')}</div></fieldset>`;
+        <span>${title}${recommended ? `<span class="tag">recommended</span>` : ''}<small>${help}</small></span></label>`).join('')}</div></fieldset>`;
     const chosen = new Set(r.patterns ?? []);
     const list = patterns.filter((p) => p !== 'None');
     $('remote').innerHTML = [
-      `<details open><summary>${t('Access and control')}</summary>`,
+      `<details open><summary>Access and control</summary>`,
       radios('approval', 'Approval', [
         ['manual', 'I approve every control tip myself', 'The panel shows a notification; a link only appears after Approve.', true],
         ['auto', 'Automatically', 'The link is ready in the panel right away.'],
@@ -576,32 +560,32 @@
         ['patterns', 'Pattern and speed', 'The viewer chooses the pattern and the speed. Depth and stroke stay fixed at the values below.', true],
         ['patterns-sliders', 'Patterns and sliders', 'The operator also chooses speed, depth and stroke, up to the maximums below.'],
       ]),
-      `<label class="check"><input type="checkbox" id="rc-manual" ${r.manual ? 'checked' : ''}> ${t('Allow mouse control')}</label>
-        <p class="hint">${t('The viewer holds the button down and drags to a position within the set limits. Letting go stops the movement.')}</p>`,
-      `</details><details><summary>${t('Allowed patterns')}</summary>`,
-      `<fieldset><legend>${t('Patterns the operator may choose')}</legend>
-        <p class="hint">${t('Without a selection, all patterns are allowed. Tap ? for a five-second preview without moving the machine.')}${list.length ? '' : ` ${t('(Machine not connected: patterns appear as soon as it is connected.)')}`}</p>
+      `<label class="check"><input type="checkbox" id="rc-manual" ${r.manual ? 'checked' : ''}> Allow mouse control</label>
+        <p class="hint">The viewer holds the button down and drags to a position within the set limits. Letting go stops the movement.</p>`,
+      `</details><details><summary>Allowed patterns</summary>`,
+      `<fieldset><legend>Patterns the operator may choose</legend>
+        <p class="hint">Without a selection, all patterns are allowed. Tap ? for a five-second preview without moving the machine.${list.length ? '' : ` (Machine not connected: patterns appear as soon as it is connected.)`}</p>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:2px 12px">
           ${list.map((p, i) => {
             const detail = patternDetails.get(p);
             return `<div class="pattern-option">
               <label class="check"><input type="checkbox" data-rp="${escapeHtml(p)}" ${chosen.has(p) ? 'checked' : ''}> ${escapeHtml(p)}</label>
-              <button type="button" class="pattern-info" data-pattern-name="${escapeHtml(p)}" aria-label="${escapeHtml(t('Preview of {pattern}', { pattern: p }))}" aria-describedby="pattern-tip-${i}" aria-expanded="false">?</button>
+              <button type="button" class="pattern-info" data-pattern-name="${escapeHtml(p)}" aria-label="${escapeHtml(formatMessage('Preview of {pattern}', { pattern: p }))}" aria-describedby="pattern-tip-${i}" aria-expanded="false">?</button>
               <span class="pattern-tip" role="tooltip" id="pattern-tip-${i}">
-                ${detail?.plot ? `<svg viewBox="0 0 120 36" aria-label="${t('Simulated motion')}" role="img"><polyline points="${escapeHtml(detail.plot)}" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>` : ''}
-                ${escapeHtml(t(detail?.description || 'No preview is available for this pattern yet.'))}
+                ${detail?.plot ? `<svg viewBox="0 0 120 36" aria-label="Simulated motion" role="img"><polyline points="${escapeHtml(detail.plot)}" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>` : ''}
+                ${escapeHtml(detail?.description || 'No preview is available for this pattern yet.')}
               </span>
             </div>`;
           }).join('')}
         </div></fieldset>`,
-      `</details><details><summary>${t('Limits and starting values')}</summary>`,
-      `<fieldset><legend>${t('Maximum for the operator')}</legend><p class="hint">${t('Never goes above your comfort limits.')}</p><div id="rc-max"></div></fieldset>`,
-      `<fieldset><legend>${t('Starting speed and fixed or starting values')}</legend><div id="rc-fixed"></div></fieldset>`,
-      `</details><details><summary>${t('Validity and link address')}</summary>`,
-      `<fieldset><legend>${t('Times')}</legend><div id="rc-times"></div></fieldset>`,
-      `<fieldset><legend>${t('Link address')}</legend>
+      `</details><details><summary>Limits and starting values</summary>`,
+      `<fieldset><legend>Maximum for the operator</legend><p class="hint">Never goes above your comfort limits.</p><div id="rc-max"></div></fieldset>`,
+      `<fieldset><legend>Starting speed and fixed or starting values</legend><div id="rc-fixed"></div></fieldset>`,
+      `</details><details><summary>Validity and link address</summary>`,
+      `<fieldset><legend>Times</legend><div id="rc-times"></div></fieldset>`,
+      `<fieldset><legend>Link address</legend>
         <input type="text" id="rc-url" value="${escapeHtml(r.publicUrl ?? '')}" spellcheck="false">
-        <p class="hint">${t('Keep 127.0.0.1 for local tests. Start a free test tunnel in the panel to share temporarily over the internet. The tunnel only overrides this address while it is active.')}</p></fieldset></details>`,
+        <p class="hint">Keep 127.0.0.1 for local tests. Start a free test tunnel in the panel to share temporarily over the internet. The tunnel only overrides this address while it is active.</p></fieldset></details>`,
     ].join('');
     for (const input of $('remote').querySelectorAll('input[type=radio]')) {
       input.onchange = () => { r[input.name.slice(3)] = input.value; markDirty(); };
@@ -615,48 +599,34 @@
     }
     $('rc-url').oninput = (e) => { r.publicUrl = e.target.value.trim(); markDirty(); };
     for (const [key, label] of [['maxSpeed', 'Speed'], ['maxDepth', 'Depth'], ['maxStroke', 'Stroke length']]) {
-      slider($('rc-max'), { id: `rc-${key}`, label: t(label), min: 0.05, max: 1, step: 0.01, get: () => r[key], set: (v) => { r[key] = v; }, format: pct });
+      slider($('rc-max'), { id: `rc-${key}`, label, min: 0.05, max: 1, step: 0.01, get: () => r[key], set: (v) => { r[key] = v; }, format: pct });
     }
     for (const [key, label] of [['speed', 'Speed'], ['depth', 'Depth'], ['stroke', 'Stroke length']]) {
-      slider($('rc-fixed'), { id: `rc-${key}`, label: t(label), min: 0, max: 1, step: 0.01, get: () => r[key], set: (v) => { r[key] = v; }, format: pct });
+      slider($('rc-fixed'), { id: `rc-${key}`, label, min: 0, max: 1, step: 0.01, get: () => r[key], set: (v) => { r[key] = v; }, format: pct });
     }
-    slider($('rc-times'), { id: 'rc-link', label: t('Link valid (open within)'), min: 1, max: 60, step: 1, get: () => r.linkValidMinutes, set: (v) => { r.linkValidMinutes = v; }, format: (v) => `${v} min` });
-    slider($('rc-times'), { id: 'rc-wait', label: t('Waiting for the operator'), min: 10, max: 300, step: 5, get: () => r.waitSeconds, set: (v) => { r.waitSeconds = v; }, format: (v) => `${v} s` });
-  }
-
-  // Language names are shown in their own language. Choosing one previews this page right away.
-  function renderLanguage() {
-    $('language').innerHTML = Object.entries(LANGUAGES).map(([code, name]) => `
-      <label class="choice"><input type="radio" name="language" value="${code}" ${s.language === code ? 'checked' : ''}><span lang="${code}">${name}</span></label>`).join('');
-    for (const input of $('language').querySelectorAll('input')) {
-      input.onchange = () => { s.language = input.value; markDirty(); setLang(input.value); };
-    }
+    slider($('rc-times'), { id: 'rc-link', label: 'Link valid (open within)', min: 1, max: 60, step: 1, get: () => r.linkValidMinutes, set: (v) => { r.linkValidMinutes = v; }, format: (v) => `${v} min` });
+    slider($('rc-times'), { id: 'rc-wait', label: 'Waiting for the operator', min: 10, max: 300, step: 5, get: () => r.waitSeconds, set: (v) => { r.waitSeconds = v; }, format: (v) => `${v} s` });
   }
 
   let siteNames = [];
   function renderPages() {
-    renderLimits(); renderBehavior(); renderMenu(); renderRemote(); renderGoals(); renderSites(siteNames); renderOverlay(); renderLanguage();
+    renderLimits(); renderBehavior(); renderMenu(); renderRemote(); renderGoals(); renderSites(siteNames); renderOverlay();
   }
   function renderAll() {
     renderPages();
     $('errors').innerHTML = '';
   }
-  addEventListener('langchange', () => {
-    if (s) renderPages();
-    status(...shownStatus);
-  });
-
   $('add-item').onclick = () => {
     const last = s.tipMenu.at(-1);
     const min = last ? (last.max ?? last.min) + 1 : 10;
-    s.tipMenu.push({ name: t('New action'), min, max: min + 24, pattern: patterns[0] ?? 'Simple Stroke', speed: 0.3, depth: 0.6, stroke: 0.5, sensation: 0, seconds: 30, mode: 'queue' });
+    s.tipMenu.push({ name: 'New action', min, max: min + 24, pattern: patterns[0] ?? 'Simple Stroke', speed: 0.3, depth: 0.6, stroke: 0.5, sensation: 0, seconds: 30, mode: 'queue' });
     markDirty(); renderMenu(s.tipMenu.length - 1);
     $('menu').lastElementChild.querySelector('[data-k=name]').select();
   };
   $('add-goal').onclick = () => { s.goals.push({ name: `Goal ${s.goals.length + 1}`, tokens: 500 }); markDirty(); renderGoals(); };
   $('reset').onclick = () => {
-    if (!confirm(t('Discard all unsaved changes in all categories?'))) return;
-    s = clone(saved); dirty = false; renderAll(); followServerLang(s.language); status('Changes undone'); };
+    if (!confirm('Discard all unsaved changes in all categories?')) return;
+    s = clone(saved); dirty = false; renderAll(); status('Changes undone'); };
   $('save').onclick = async () => {
     saving = true;
     const submitted = JSON.stringify(s);
@@ -691,7 +661,6 @@
 
   api('GET').then((result) => {
     if (!result.settings) throw new Error(result.error ?? 'Loading failed');
-    followServerLang(result.settings.language);
     patterns = result.patterns ?? [];
     patternDetails = new Map((result.patternDetails ?? []).map((detail) => [detail.name, detail]));
     siteNames = [...new Set([...(result.sites ?? []), ...Object.keys(result.settings.sites ?? {})])];

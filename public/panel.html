@@ -61,7 +61,7 @@
     <h1>OSSM Tip Control</h1>
     <span id="header-tools" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
       <span id="conn" class="muted">Connecting…</span>
-      <a id="settings-link" href="settings.html" style="color:var(--accent)" data-i18n>Settings</a>
+      <a id="settings-link" href="settings.html" style="color:var(--accent)">Settings</a>
     </span>
   </header>
 
@@ -71,23 +71,23 @@
   </div>
 
   <div id="controls">
-    <button id="btn-pause" data-i18n>PAUSE</button>
+    <button id="btn-pause">PAUSE</button>
     <button id="btn-stop">STOP</button>
     <button id="btn-resume">START</button>
   </div>
 
   <section class="card" id="sharing">
     <div class="heading">
-      <div><h2 data-i18n>Viewer links</h2><p id="share-state" role="status">Fetching status…</p></div>
+      <div><h2>Viewer links</h2><p id="share-state" role="status">Fetching status…</p></div>
       <div class="small-buttons"><button id="share-toggle" disabled>Start test tunnel</button></div>
     </div>
-    <details><summary data-i18n>How do I share a private link without router settings?</summary>
-      <p data-i18n>Install <a href="https://developers.cloudflare.com/tunnel/downloads/" target="_blank" rel="noreferrer">cloudflared</a> once. On a Mac with Homebrew, use <code>brew install cloudflared</code>.</p>
-      <p data-i18n>Start the free test tunnel and wait for the temporary address. Only the viewer server becomes public. Cloudflare handles the connection. Availability is not guaranteed.</p>
-      <p data-i18n>Use an action of the type “Control by tipper”. In the default menu, 300 tokens give three minutes of control. Approve the tip here and send the copied link privately to the viewer. The first device that opens the link gets access.</p>
+    <details><summary>How do I share a private link without router settings?</summary>
+      <p>Install <a href="https://developers.cloudflare.com/tunnel/downloads/" target="_blank" rel="noreferrer">cloudflared</a> once. On a Mac with Homebrew, use <code>brew install cloudflared</code>.</p>
+      <p>Start the free test tunnel and wait for the temporary address. Only the viewer server becomes public. Cloudflare handles the connection. Availability is not guaranteed.</p>
+      <p>Use an action of the type “Control by tipper”. In the default menu, 300 tokens give three minutes of control. Approve the tip here and send the copied link privately to the viewer. The first device that opens the link gets access.</p>
     </details>
     <div id="controls-card" hidden>
-      <p data-i18n>Share every link privately. Only open it yourself for a test.</p>
+      <p>Share every link privately. Only open it yourself for a test.</p>
       <ul id="control-list"></ul>
     </div>
   </section>
@@ -97,58 +97,58 @@
     <div class="card">
       <h2>Machine</h2>
       <dl>
-        <dt data-i18n>Connection</dt><dd id="m-conn">–</dd>
-        <dt data-i18n>In control</dt><dd id="m-control">–</dd>
-        <dt data-i18n>Mode</dt><dd id="m-engine">–</dd>
-        <dt data-i18n>Pattern</dt><dd id="m-pattern">–</dd>
-        <dt data-i18n>Calibration</dt><dd id="m-homing">–</dd>
-        <dt data-i18n>Speed / depth / stroke</dt><dd id="m-values">–</dd>
+        <dt>Connection</dt><dd id="m-conn">–</dd>
+        <dt>In control</dt><dd id="m-control">–</dd>
+        <dt>Mode</dt><dd id="m-engine">–</dd>
+        <dt>Pattern</dt><dd id="m-pattern">–</dd>
+        <dt>Calibration</dt><dd id="m-homing">–</dd>
+        <dt>Speed / depth / stroke</dt><dd id="m-values">–</dd>
       </dl>
       <form id="code-form" style="margin-top:10px;display:flex;gap:8px">
-        <input id="code" inputmode="numeric" maxlength="6" placeholder="Control code" data-i18n-attr="placeholder" autocomplete="off">
-        <button data-i18n>Set code</button>
+        <input id="code" inputmode="numeric" maxlength="6" placeholder="Control code" autocomplete="off">
+        <button>Set code</button>
       </form>
-      <div class="muted" style="font-size:13px;margin-top:4px" data-i18n>Firmware 2.2.0 and later keeps its code; change it under Settings → Control code. Older firmware makes a new one at every start.</div>
+      <div class="muted" style="font-size:13px;margin-top:4px">Firmware 2.2.0 and later keeps its code; change it under Settings → Control code. Older firmware makes a new one at every start.</div>
     </div>
 
     <div class="card">
-      <h2 data-i18n>Now active</h2>
+      <h2>Now active</h2>
       <div id="current" class="muted">No active tip</div>
       <div class="bar"><div id="current-bar"></div></div>
-      <h2 style="margin-top:14px" data-i18n>Queue</h2>
+      <h2 style="margin-top:14px">Queue</h2>
       <ul id="queue"><li class="muted">Empty</li></ul>
       <div class="small-buttons" style="margin-top:10px">
-        <button id="btn-skip" data-i18n>Skip current</button>
-        <button id="btn-clear" data-i18n>Clear queue</button>
+        <button id="btn-skip">Skip current</button>
+        <button id="btn-clear">Clear queue</button>
       </div>
     </div>
 
     <div class="card">
-      <h2 data-i18n>Tip goal</h2>
+      <h2>Tip goal</h2>
       <div id="goal" class="muted">No goal set</div>
       <div class="bar"><div id="goal-bar"></div></div>
-      <div class="small-buttons" style="margin-top:10px"><button id="btn-reset-goals" data-i18n>Reset goals</button></div>
-      <h2 style="margin-top:14px" data-i18n>Latest tips</h2>
+      <div class="small-buttons" style="margin-top:10px"><button id="btn-reset-goals">Reset goals</button></div>
+      <h2 style="margin-top:14px">Latest tips</h2>
       <ul id="tips"><li class="muted">No tips yet</li></ul>
     </div>
 
     <div class="card">
-      <h2 data-i18n>Test tip</h2>
-      <p class="note" data-i18n>Choose an action or enter an amount. A test tip costs no tokens and can move the machine.</p>
+      <h2>Test tip</h2>
+      <p class="note">Choose an action or enter an amount. A test tip costs no tokens and can move the machine.</p>
       <div id="test-tips" class="small-buttons"></div>
       <form id="tip-form" style="margin-top:10px;display:flex;gap:8px">
         <input id="tip-amount" type="number" min="1" placeholder="Tokens">
-        <button data-i18n>Send test tip</button>
+        <button>Send test tip</button>
       </form>
     </div>
   </div>
 
   <section class="card">
-    <h2 data-i18n>OBS overlay</h2>
+    <h2>OBS overlay</h2>
     <div id="obs-source"></div>
   </section>
   <div class="card">
-    <h2 data-i18n>Activity log</h2>
+    <h2>Activity log</h2>
     <ul id="log"></ul>
   </div>
 </main>
@@ -157,46 +157,31 @@
     <h2 id="start-dialog-title">Start OSSM</h2>
     <p id="start-dialog-message"></p>
     <div class="small-buttons">
-      <button value="cancel" autofocus data-i18n>Cancel</button>
+      <button value="cancel" autofocus>Cancel</button>
       <button value="confirm" id="start-dialog-confirm">Home</button>
     </div>
   </form>
 </dialog>
 <script type="module">
   import { connect, post, token, escapeHtml } from './client.js';
-  import { t, initLang, setLang, followServerLang, languageSwitch } from './i18n.js';
-  import './i18n/nl-panel.js';
+  import { formatMessage } from './messages.js';
 
-  initLang();
   const $ = (id) => document.getElementById(id);
   $('settings-link').href = `settings.html#token=${encodeURIComponent(token)}`;
 
-  // The status text at the top, kept as an English key so a language switch can redo it.
-  let connKey = 'Connecting…';
-  const setConn = (key) => { connKey = key; $('conn').textContent = t(key); };
+  const setConn = (text) => { $('conn').textContent = text; };
   setConn(token ? 'Connecting…' : 'Token missing: open the link the app shows');
 
   // Placeholders until the first snapshot arrives.
   function showEmpty() {
-    $('current').textContent = t('No active tip');
-    $('queue').innerHTML = `<li class="muted">${t('Empty')}</li>`;
-    $('goal').textContent = t('No goal set');
-    $('tips').innerHTML = `<li class="muted">${t('No tips yet')}</li>`;
+    $('current').textContent = 'No active tip';
+    $('queue').innerHTML = `<li class="muted">Empty</li>`;
+    $('goal').textContent = 'No goal set';
+    $('tips').innerHTML = `<li class="muted">No tips yet</li>`;
   }
   showEmpty();
 
-  // Language: the choice is saved on the server, so every page follows it.
-  $('header-tools').prepend(languageSwitch((language) => {
-    setLang(language);
-    post('language', { language }).catch((e) => addLog('error', e.message));
-  }));
-  let serverLang;
   let last = null;
-  addEventListener('langchange', () => {
-    const key = connKey;
-    if (last) render(last); else showEmpty();
-    setConn(key);
-  });
 
   const HELP = {
     'not-started': 'Check the machine and press START. Tips are kept until then.',
@@ -222,25 +207,25 @@
   $('btn-resume').onclick = () => {
     const home = needsHoming(last);
     confirmedAction = home ? 'start' : 'resume';
-    $('start-dialog-title').textContent = home ? t('Home OSSM') : t('Resume OSSM');
+    $('start-dialog-title').textContent = home ? 'Home OSSM' : 'Resume OSSM';
     $('start-dialog-message').textContent = home
-      ? t('The OSSM will home and moves while doing so. After that the queue can start. Continue?')
-      : t('Resume the machine? Tips can move the machine after that.');
-    $('start-dialog-confirm').textContent = home ? t('Home') : t('Resume');
+      ? 'The OSSM will home and moves while doing so. After that the queue can start. Continue?'
+      : 'Resume the machine? Tips can move the machine after that.';
+    $('start-dialog-confirm').textContent = home ? 'Home' : 'Resume';
     startDialog.returnValue = '';
     startDialog.showModal();
   };
   startDialog.onclose = () => {
     if (startDialog.returnValue !== 'confirm' || !last?.hold || !last.machine.inControl) return;
     if (confirmedAction === 'resume' && needsHoming(last)) {
-      addLog('warn', t('The OSSM must home first. Press START again.'));
+      addLog('warn', 'The OSSM must home first. Press START again.');
       return;
     }
     action(confirmedAction);
   };
   $('btn-skip').onclick = () => action('skip');
-  $('btn-clear').onclick = () => confirm(t('Clear the queue?')) && action('clear-queue');
-  $('btn-reset-goals').onclick = () => confirm(t('Set the goals to 0?')) && action('reset-goals');
+  $('btn-clear').onclick = () => confirm('Clear the queue?') && action('clear-queue');
+  $('btn-reset-goals').onclick = () => confirm('Set the goals to 0?') && action('reset-goals');
   $('code-form').onsubmit = (e) => { e.preventDefault(); action('code', { code: $('code').value.trim() }); };
   $('tip-form').onsubmit = (e) => { e.preventDefault(); action('tip', { tokens: Number($('tip-amount').value), user: 'test' }); };
   // Space = pause, Escape = stop
@@ -259,37 +244,37 @@
     const m = s.machine;
     setConn(m.connected ? (m.inControl ? 'Control connected' : 'Connected, view only') : 'Machine offline');
     $('hold').classList.toggle('none', !s.hold);
-    $('hold-text').textContent = s.startupHoming ? t('OSSM is homing')
-      : s.hold ? `${s.hold.text}` : t('Active: tips control the machine');
-    $('hold-help').textContent = s.startupHoming ? t('The queue waits until the OSSM is ready.')
-      : s.hold ? t(HELP[s.hold.reason] ?? '') : t('PAUSE (space) or STOP (Esc) always works.');
+    $('hold-text').textContent = s.startupHoming ? 'OSSM is homing'
+      : s.hold ? `${s.hold.text}` : 'Active: tips control the machine';
+    $('hold-help').textContent = s.startupHoming ? 'The queue waits until the OSSM is ready.'
+      : s.hold ? (HELP[s.hold.reason] ?? '') : 'PAUSE (space) or STOP (Esc) always works.';
     $('btn-resume').disabled = !s.hold || !m.inControl || Boolean(s.depthPreview) || s.startupHoming;
-    $('btn-resume').textContent = s.startupHoming ? t('Homing…') : needsHoming(s) ? 'START' : t('RESUME');
+    $('btn-resume').textContent = s.startupHoming ? 'Homing…' : needsHoming(s) ? 'START' : 'RESUME';
 
-    $('m-conn').textContent = m.connected ? t('connected') : 'offline';
-    $('m-control').textContent = m.inControl ? t('yes') : (m.authError ? t('no ({reason})', { reason: m.authError }) : t('no'));
-    $('m-engine').textContent = (ENGINE[m.engine] ? t(ENGINE[m.engine]) : m.engine) ?? '–';
+    $('m-conn').textContent = m.connected ? 'connected' : 'offline';
+    $('m-control').textContent = m.inControl ? 'yes' : (m.authError ? formatMessage('no ({reason})', { reason: m.authError }) : 'no');
+    $('m-engine').textContent = ENGINE[m.engine] ?? m.engine ?? '–';
     $('m-pattern').textContent = m.pattern ?? '–';
-    $('m-homing').textContent = m.fault ? t('fault: {fault}', { fault: m.fault }) : ((HOMING[m.homing] ? t(HOMING[m.homing]) : m.homing) ?? '–');
+    $('m-homing').textContent = m.fault ? formatMessage('fault: {fault}', { fault: m.fault }) : (HOMING[m.homing] ?? m.homing ?? '–');
     $('m-values').textContent = `${pct(m.speed)} / ${pct(m.depth)} / ${pct(m.stroke)}`;
 
-    $('current').textContent = s.current ? `${s.current.name} – ${s.current.remaining}s (${s.current.user}, ${s.current.site})` : t('No active tip');
+    $('current').textContent = s.current ? `${s.current.name} – ${s.current.remaining}s (${s.current.user}, ${s.current.site})` : 'No active tip';
     $('current-bar').style.width = s.current ? `${100 * (1 - s.current.remaining / Math.max(1, s.current.total))}%` : '0';
     renderControls(s.controls ?? []);
     $('queue').innerHTML = s.queue.length
       ? s.queue.map((q) => `<li>${q.control ? '🎮 ' : ''}${escapeHtml(q.name)} <span class="muted">${q.seconds}s · ${escapeHtml(q.user)} · ${escapeHtml(q.site)}</span></li>`).join('')
-      : `<li class="muted">${t('Empty')}</li>`;
+      : `<li class="muted">Empty</li>`;
 
     if (s.goal) {
       $('goal').textContent = s.goal.done ? s.goal.name : `${s.goal.name}: ${Math.floor(s.goal.progress)} / ${s.goal.target}`;
       $('goal-bar').style.width = `${Math.min(100, 100 * s.goal.progress / s.goal.target)}%`;
     } else {
-      $('goal').textContent = t('No goal set');
+      $('goal').textContent = 'No goal set';
       $('goal-bar').style.width = '0';
     }
     $('tips').innerHTML = s.recentTips.length
       ? s.recentTips.slice(0, 6).map((tip) => `<li>${escapeHtml(tip.user)} <strong>${tip.tokens}</strong> <span class="muted">${escapeHtml(tip.site)}${tip.item ? ` → ${escapeHtml(tip.item)}` : ''}</span></li>`).join('')
-      : `<li class="muted">${t('No tips yet')}</li>`;
+      : `<li class="muted">No tips yet</li>`;
 
     const buttons = s.tipMenu.map((i) => `<button data-tokens="${i.min}">${escapeHtml(i.name)} (${i.min})</button>`).join('');
     if ($('test-tips').dataset.html !== buttons) {
@@ -311,24 +296,24 @@
   function renderControls(list) {
     $('controls-card').hidden = !list.length;
     const html = list.map((c) => {
-      const clock = c.remaining !== null ? ` · ${t('{time} left', { time: `${Math.floor(c.remaining / 60)}:${String(c.remaining % 60).padStart(2, '0')}` })}` : '';
-      const presence = c.status === 'active' || c.status === 'ready' ? ` · ${t(c.connected ? 'connected' : c.opened ? 'page closed' : 'link not opened yet')}` : '';
+      const clock = c.remaining !== null ? ` · ${formatMessage('{time} left', { time: `${Math.floor(c.remaining / 60)}:${String(c.remaining % 60).padStart(2, '0')}` })}` : '';
+      const presence = c.status === 'active' || c.status === 'ready' ? ` · ${c.connected ? 'connected' : c.opened ? 'page closed' : 'link not opened yet'}` : '';
       let address;
       if (c.link) {
         try { address = new URL(c.link); } catch { /* Show the settings hint below. */ }
       }
       const local = ['127.0.0.1', 'localhost', '[::1]'].includes(address?.hostname);
       const share = !c.opened && address && ['http:', 'https:'].includes(address.protocol)
-        ? `<button data-copy="${escapeHtml(c.link)}">${local ? t('Copy local link') : t('Copy link')}</button>
-           <a href="${escapeHtml(c.link)}" target="_blank" rel="noreferrer">${t('Test it yourself')}</a>`
+        ? `<button data-copy="${escapeHtml(c.link)}">${local ? 'Copy local link' : 'Copy link'}</button>
+           <a href="${escapeHtml(c.link)}" target="_blank" rel="noreferrer">Test it yourself</a>`
         : '';
       const buttons = c.status === 'pending'
-        ? `<button class="go" data-c="control-approve" data-id="${c.id}">${t('Approve')}</button><button class="no" data-c="control-refuse" data-id="${c.id}">${t('Refuse')}</button>`
+        ? `<button class="go" data-c="control-approve" data-id="${c.id}">Approve</button><button class="no" data-c="control-refuse" data-id="${c.id}">Refuse</button>`
         : c.status === 'ready' || c.status === 'active'
-          ? `${share}<button class="no" data-c="control-revoke" data-id="${c.id}">${c.status === 'active' ? t('Take away') : t('Revoke')}</button>`
+          ? `${share}<button class="no" data-c="control-revoke" data-id="${c.id}">${c.status === 'active' ? 'Take away' : 'Revoke'}</button>`
           : '';
-      const link = c.link && !c.opened ? `<span class="muted">${local ? t('Only on this computer') : escapeHtml(address?.hostname || t('Check the address in Settings'))}</span>` : '';
-      const status = CONTROL_STATUS[c.status] ? t(CONTROL_STATUS[c.status]) : c.status;
+      const link = c.link && !c.opened ? `<span class="muted">${local ? 'Only on this computer' : escapeHtml(address?.hostname || 'Check the address in Settings')}</span>` : '';
+      const status = CONTROL_STATUS[c.status] ?? c.status;
       return `<li><span class="who"><strong>${escapeHtml(c.user)}</strong> · ${escapeHtml(c.name)}${/min/i.test(c.name) ? '' : ` (${Math.round(c.seconds / 60 * 10) / 10} min)`} <span class="muted">· ${status}${clock}${presence}</span></span>${buttons}${link}</li>`;
     }).join('');
     if ($('control-list').dataset.html !== html) {
@@ -342,34 +327,26 @@
     if (button.dataset.copy) {
       try {
         await navigator.clipboard.writeText(button.dataset.copy);
-        button.textContent = t('Copied ✓');
+        button.textContent = 'Copied ✓';
       } catch {
-        prompt(t('Copy the link:'), button.dataset.copy);
+        prompt('Copy the link:', button.dataset.copy);
       }
       return;
     }
-    if (button.dataset.c === 'control-revoke' && !confirm(t('End control?'))) return;
+    if (button.dataset.c === 'control-revoke' && !confirm('End control?')) return;
     action(button.dataset.c, { id: button.dataset.id });
   });
 
   function addLog(level, message, at = Date.now()) {
     const li = document.createElement('li');
     li.className = `lvl-${level}`;
-    li.textContent = `${new Date(at).toLocaleTimeString()} ${message}`;
+    li.textContent = `${new Date(at).toLocaleTimeString('en')} ${message}`;
     $('log').prepend(li);
     while ($('log').children.length > 200) $('log').lastChild.remove();
   }
 
   connect({
-    snapshot: (s) => {
-      // Follow the server's language only when it changes, so a local choice
-      // that is still being saved is not undone by an older snapshot.
-      if (s.language !== serverLang) {
-        serverLang = s.language;
-        followServerLang(s.language);
-      }
-      render(s);
-    },
+    snapshot: render,
     log: (l) => addLog(l.level, l.message, l.at),
     offline: () => setConn('Tip Control app offline'),
   });

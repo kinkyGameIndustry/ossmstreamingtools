@@ -63,8 +63,3 @@ dd { text-align: right; font-weight: 550; }
 #obs-url { flex: 1 1 320px; min-width: 0; width: 100%; padding: 10px; font: 14px/1.45 ui-monospace, monospace; resize: vertical; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 9px; overflow-wrap: anywhere; }
 #obs-feedback { color: var(--ok); font-size: 14px; }
 #button-help { position: fixed; inset: auto; margin: 0; width: min(285px, 100vw - 20px); border: 1px solid #ffffff30; border-radius: 10px; padding: 11px 14px; color: white; background: #192237; font-size: 14px; line-height: 1.45; box-shadow: 0 6px 24px #10162c33; pointer-events: none; }
-.lang-switch { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); }
-.lang-switch button { font: 650 12px/1 system-ui, sans-serif; letter-spacing: .04em; min-width: 38px; padding: 8px 10px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; }
-.lang-switch button:hover { box-shadow: none; }
-.lang-switch button[aria-pressed=false]:hover { color: var(--accent); background: var(--accent-soft); }
-.lang-switch button[aria-pressed=true] { background: var(--accent); color: var(--card); }

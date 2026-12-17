@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title data-i18n>OSSM test environment</title>
+<title>OSSM test environment</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   :root {
@@ -25,96 +25,75 @@
   iframe { border: 0; width: 100%; background: transparent; }
   .col { display: grid; gap: 12px; align-content: start; }
   #stream { aspect-ratio: 16 / 9; height: auto; background: #000; }
-  .lang-switch { display: inline-flex; gap: 2px; margin-left: 12px; vertical-align: middle; }
-  .lang-switch button { font: inherit; font-size: 12px; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--muted); cursor: pointer; }
-  .lang-switch button[aria-pressed="true"] { color: var(--text); border-color: var(--muted); }
 </style>
 </head>
 <body>
 <header>
-  <h1 data-i18n>OSSM test environment</h1>
+  <h1>OSSM test environment</h1>
   <nav class="muted">
-    <span id="environment" data-i18n>All virtual: firmware core in WebAssembly · tip engine · overlay · fake cam site</span><span id="lang"></span>
+    <span id="environment">All virtual: firmware core in WebAssembly · tip engine · overlay · fake cam site</span>
   </nav>
 </header>
 <main>
   <div class="col">
     <section>
-      <h2><span data-i18n>Stream (what OBS broadcasts)</span> <a id="l-stream" target="_blank" data-i18n>open</a></h2>
+      <h2><span>Stream (what OBS broadcasts)</span> <a id="l-stream" target="_blank">open</a></h2>
       <iframe id="stream"></iframe>
     </section>
     <section>
-      <h2><span data-i18n>Viewers (fake cam site)</span> <a id="l-cam" target="_blank" data-i18n>open</a></h2>
+      <h2><span>Viewers (fake cam site)</span> <a id="l-cam" target="_blank">open</a></h2>
       <iframe id="cam" style="height:520px"></iframe>
     </section>
     <section>
-      <h2><span data-i18n>Viewer in control (phone)</span> <span id="viewer-info" style="text-transform:none;letter-spacing:0"></span></h2>
+      <h2><span>Viewer in control (phone)</span> <span id="viewer-info" style="text-transform:none;letter-spacing:0"></span></h2>
       <div style="padding:10px 12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)">
-        <button id="open-viewer" disabled style="font:inherit;padding:6px 12px;border-radius:9px" data-i18n>Open the newest control link as a viewer</button>
-        <span class="muted" style="color:var(--muted)" data-i18n>Tip 300+ tokens and approve it in the panel.</span>
+        <button id="open-viewer" disabled style="font:inherit;padding:6px 12px;border-radius:9px">Open the newest control link as a viewer</button>
+        <span class="muted" style="color:var(--muted)">Tip 300+ tokens and approve it in the panel.</span>
       </div>
       <iframe id="viewer" style="height:640px;max-width:420px;margin:0 auto;display:block"></iframe>
     </section>
   </div>
   <div class="col">
     <section>
-      <h2><span data-i18n>Performer panel</span> <a id="l-panel" target="_blank" data-i18n>open</a></h2>
+      <h2><span>Performer panel</span> <a id="l-panel" target="_blank">open</a></h2>
       <iframe id="panel" style="height:1180px"></iframe>
     </section>
     <section>
-      <h2><span id="machine-title" data-i18n>Virtual OSSM</span> <a id="l-machine" target="_blank" data-i18n>open</a></h2>
+      <h2><span id="machine-title">Virtual OSSM</span> <a id="l-machine" target="_blank">open</a></h2>
       <iframe id="machine" style="height:760px"></iframe>
     </section>
   </div>
 </main>
 <script type="module">
-  import { initLang, languageSwitch, getLang, translatePage } from '/i18n.js';
-  import '/i18n/nl-sim.js';
-
-  initLang({ browser: true });
   const $ = (id) => document.getElementById(id);
-  // The sim pages (cam, stream, machine) get this page's language as ?lang=,
-  // and are reloaded when it changes. The panel and the viewer's control page
-  // keep their own language (server setting, viewer's choice).
-  const withLang = (url) => {
-    const u = new URL(url, location.href);
-    u.searchParams.set('lang', getLang());
-    return u.href;
-  };
-  let config = null;
   const show = (id, url) => {
     if ($(id).dataset.url === url) return;
     $(id).dataset.url = url;
     $(id).src = url;
   };
 
-  function load() {
-    const c = config;
+  function load(c) {
     const urls = {
-      stream: withLang('/stream.html'),
-      cam: withLang('/cam.html'),
+      stream: '/stream.html',
+      cam: '/cam.html',
       panel: `${c.appUrl}/panel.html#token=${encodeURIComponent(c.appToken)}`,
     };
     for (const [id, url] of Object.entries(urls)) {
       show(id, url);
       $(`l-${id}`).href = url;
     }
-    const machine = c.realOssm ? `${c.ossmUrl}/` : withLang(`${c.ossmUrl}/`);
+    const machine = `${c.ossmUrl}/`;
     $('l-machine').href = machine;
     if (c.realOssm) {
-      // Real machine: the texts change, so they get their own keys
-      $('environment').dataset.i18n = 'Real OSSM · simulated tips and stream';
-      $('machine-title').dataset.i18n = 'Real OSSM (ossm.local)';
+      $('environment').textContent = 'Real OSSM · simulated tips and stream';
+      $('machine-title').textContent = 'Real OSSM (ossm.local)';
       $('machine').hidden = true;
-      translatePage();
     } else {
       show('machine', machine);
     }
   }
 
-  $('lang').append(languageSwitch());
-  window.addEventListener('langchange', () => { if (config) load(); });
-  fetch('/config.json').then((r) => r.json()).then((c) => { config = c; load(); });
+  fetch('/config.json').then((r) => r.json()).then(load);
 
   let newest = null;
   const button = $('open-viewer');

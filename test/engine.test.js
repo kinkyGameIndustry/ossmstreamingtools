@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { TipEngine } from '../src/engine/engine.js';
 import { normalizeName } from '../src/ossm/link.js';
 import { validateSettings } from '../src/settings.js';
-import { setServerLang } from '../src/i18n.js';
 
 const PATTERNS = ['Simple Stroke', 'Teasing Pounding', 'Deeper'];
 
@@ -362,23 +361,6 @@ test('settings are validated and clamped', () => {
   assert.equal(settings.tipMenu[0].speed, 1);
   assert.ok(errors.some((e) => /overlap/.test(e)));
   assert.ok(errors.some((e) => /depth/.test(e)));
-});
-
-test('server messages are English by default and Dutch with the nl language setting', () => {
-  const { engine } = setup();
-  assert.equal(engine.snapshot().hold.text, 'Not started yet');
-  assert.equal(engine.snapshot().language, 'en');
-  try {
-    setServerLang('nl');
-    const snapshot = engine.snapshot();
-    assert.equal(snapshot.language, 'nl');
-    assert.equal(snapshot.hold.text, 'Nog niet gestart');
-    assert.equal(snapshot.hold.reason, 'not-started', 'the reason stays a fixed id');
-    assert.match(validateSettings({ limits: { maxDepth: 0.5, minDepth: 0.7 } }).errors[0], /minimale diepte/);
-  } finally {
-    setServerLang('en');
-  }
-  assert.equal(engine.snapshot().hold.text, 'Not started yet');
 });
 
 // ---- Control by a tipper ----------------------------------------------------
