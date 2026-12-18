@@ -22,8 +22,8 @@ const PUBLIC = new URL('../../public/', import.meta.url);
 // formatter and pattern previews are inlined as a classic script.
 const readPublic = (path) => readFile(new URL(path, PUBLIC), 'utf8');
 
-export function startRemoteServer({ host, port, pagePath, engine, link, log }) {
-  const remote = engine.remote;
+export function startRemoteServer({ host, port, pagePath, engine, link, log, forward }) {
+  const remote = engine?.remote;
   const watchers = new Set(); // { grant, res }
 
   // Live updates for every open control page
@@ -36,13 +36,13 @@ export function startRemoteServer({ host, port, pagePath, engine, link, log }) {
       for (const w of watchers) write(w.res, 'view', remote.view(w.grant));
     }, VIEW_INTERVAL_MS);
   };
-  engine.on('change', sendViews);
+  engine?.on('change', sendViews);
   setInterval(sendViews, 1000).unref();
 
   const polls = new Map();
   let motion = null;
   let lastMotion = 0;
-  link.on('motion', (m) => {
+  link?.on('motion', (m) => {
     const now = Date.now();
     if (now - lastMotion < MOTION_INTERVAL_MS || (!watchers.size && !polls.size)) return;
     lastMotion = now;
@@ -55,7 +55,7 @@ export function startRemoteServer({ host, port, pagePath, engine, link, log }) {
       sample: now,
       velocity: Math.round(Math.abs(m.velocity)),
     };
-    for (const w of watchers) write(w.res, 'motion', motion);
+    for (const w of watchers) if (!w.grant.toyControl) write(w.res, 'motion', motion);
   });
 
   const server = createServer(async (req, res) => {
@@ -65,7 +65,7 @@ export function startRemoteServer({ host, port, pagePath, engine, link, log }) {
     try {
       if (!match) return send(res, 404, error('Not found'));
       const [, tokenValue, , route] = match;
-      const grant = remote.byToken(tokenValue);
+      const grant = remote?.byToken(tokenValue);
 
       if (!route) {
         if (req.method !== 'GET') return send(res, 405, { error: 'GET' });
@@ -74,7 +74,7 @@ export function startRemoteServer({ host, port, pagePath, engine, link, log }) {
           readFile(pagePath, 'utf8'), readPublic('messages.js'), readPublic('pattern-help.js'),
         ]);
         // Replacement functions: a '$' in the sources must stay literal
-        const html = page.replace('/*__MESSAGES__*/', () => messages.replace(/^export /gm, ''))
+        const html = page.replace('/*__POLL_ONLY__*/false', forward ? 'true' : 'false').replace('/*__MESSAGES__*/', () => messages.replace(/^export /gm, ''))
           .replace('/*__PATTERN_HELP__*/', () => help).replaceAll('__NONCE__', nonce);
         res.writeHead(200, {
           'content-type': 'text/html; charset=utf-8',
@@ -85,6 +85,12 @@ export function startRemoteServer({ host, port, pagePath, engine, link, log }) {
           'content-security-policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; frame-ancestors 'none'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'`,
         });
         return res.end(html);
+      }
+
+      if (forward) {
+        if (req.method !== 'POST' || !['claim', 'poll', 'input'].includes(route)) return send(res, 405, error('POST only'));
+        const result = await forward({ token: tokenValue, route, body: await readBody(req) });
+        return send(res, result.status, result.body);
       }
 
       if (route === 'claim') {
@@ -111,7 +117,7 @@ export function startRemoteServer({ host, port, pagePath, engine, link, log }) {
         }
         const view = remote.view(grant);
         if (req.body.patterns === JSON.stringify(view.patterns)) delete view.patternDetails;
-        return send(res, 200, { view, motion: Date.now() - lastMotion < 500 ? motion : null });
+        return send(res, 200, { view, motion: !grant.toyControl && Date.now() - lastMotion < 500 ? motion : null });
       }
 
       if (route === 'events') {

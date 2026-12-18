@@ -192,7 +192,7 @@
 
   function connect() {
     if (ended) return;
-    if (location.hostname.endsWith('.trycloudflare.com')) return poll();
+    if (/*__POLL_ONLY__*/false || location.hostname.endsWith('.trycloudflare.com')) return poll();
     events = new EventSource(`${base}/events?secret=${encodeURIComponent(secret)}`);
     events.addEventListener('view', (e) => render(JSON.parse(e.data)));
     events.addEventListener('motion', (e) => showMotion(JSON.parse(e.data)));
@@ -269,7 +269,14 @@
     $('timer-bar').classList.toggle('hidden', over);
     $('timer').textContent = clock(v.remaining);
     $('timer-bar').firstElementChild.style.width = `${100 * (1 - v.remaining / Math.max(1, v.seconds))}%`;
-    $('live').classList.toggle('hidden', over);
+    $('live').classList.toggle('hidden', over || v.toyControl);
+    if (v.toyControl) {
+      $('controls').querySelector('h2').textContent = 'Toy intensity';
+      $('controls').querySelector('p').hidden = true;
+      $('patterns').hidden = true;
+      document.querySelector('label[for=speed]').textContent = 'Intensity';
+      if (v.state === 'active') $('message').textContent = 'Choose an intensity within the performer’s limit.';
+    }
     $('controls').classList.toggle('hidden', over);
     const manualMode = Boolean(v.manual?.selected);
     if (v.state !== 'active' || !manualMode) stopDrag();
@@ -312,7 +319,7 @@
     $('stroke-control').classList.toggle('hidden', v.allow !== 'patterns-sliders' || manualMode);
     // Mouse control follows at the highest allowed speed: no speed slider
     $('sliders').classList.toggle('hidden', manualMode);
-    $('speed-note').textContent = manualMode
+    $('speed-note').textContent = v.toyControl ? '100% is the maximum intensity the performer allows.' : manualMode
       ? 'Mouse control follows at the highest allowed speed.'
       : 'Speed is a percentage of the allowed maximum speed.';
     for (const key of ['speed', 'depth', 'stroke']) {

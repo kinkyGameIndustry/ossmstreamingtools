@@ -9,6 +9,8 @@
   },
   "scripts": {
     "start": "node src/main.js",
+    "overlay": "node src/overlay-helper.js",
+    "build:extension": "node scripts/build-extension.js",
     "test": "node --test test/*.test.js",
     "sim": "node sim/start.js",
     "sim:build": "docker build -f sim/Dockerfile --target pkg --output type=local,dest=sim/virtual-ossm/pkg .",

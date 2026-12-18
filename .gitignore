@@ -6,3 +6,4 @@ sim/virtual-ossm/wasm/target/
 sim/.runtime/
 .playwright-mcp/
 firmware/
+dist/

@@ -12,10 +12,9 @@
 // The machine accepts only an image whose SHA-256 matches the one announced
 // over the encrypted connection, for its own chip and board.
 
-import { EventEmitter } from 'node:events';
-import { createHash } from 'node:crypto';
-import { request as httpRequest } from 'node:http';
-import { request as httpsRequest } from 'node:https';
+import { EventEmitter } from '../lib/emitter.js';
+import { sha256 as sha256Bytes } from '../lib/crypto.js';
+import { fromUtf8, toHex } from '../lib/bytes.js';
 import { formatMessage } from '../../public/messages.js';
 
 /** Where the update images come from: kinkyGameIndustry's OSSM fork. */
@@ -24,7 +23,6 @@ export const RELEASES_REPO = 'kinkyGameIndustry/ossm';
 export const MIN_OTA_VERSION = '2.1.0';
 const CHIP_ESP32S3 = 9;
 const APP_DESC_MAGIC = 0xabcd5432;
-const UPLOAD_CHUNK = 16 * 1024;
 const STOP_TIMEOUT_MS = 15000;
 const ANNOUNCE_TIMEOUT_MS = 5000;
 const UPLOAD_IDLE_TIMEOUT_MS = 60000;
@@ -67,25 +65,31 @@ export function parseSums(text) {
  * the bootloader).
  */
 export function imageInfo(image) {
-  if (!Buffer.isBuffer(image) || image.length < 112 || image[0] !== 0xe9) return null;
-  if (image.readUInt32LE(32) !== APP_DESC_MAGIC) return null;
-  const text = (from, to) => image.subarray(from, to).toString('latin1').replace(/\0.*$/s, '');
+  if (!(image instanceof Uint8Array) || image.length < 112 || image[0] !== 0xe9) return null;
+  const view = new DataView(image.buffer, image.byteOffset, image.byteLength);
+  if (view.getUint32(32, true) !== APP_DESC_MAGIC) return null;
+  const text = (from, to) => String.fromCharCode(...image.subarray(from, to)).replace(/\0.*$/s, '');
   return {
-    chip: image.readUInt16LE(12),
+    chip: view.getUint16(12, true),
     version: text(48, 80),
     variant: text(80, 112),
   };
 }
 
-const sha256 = (data) => createHash('sha256').update(data).digest('hex');
+const sha256 = (data) => toHex(sha256Bytes(data));
 
 /**
  * Runs one update at a time and reports its progress (`status()`, 'change').
  * `link` is the OssmLink, `engine` the TipEngine (stopped for the update).
  */
 export class FirmwareUpdater extends EventEmitter {
-  constructor({ link, engine, fetch = globalThis.fetch, repo = RELEASES_REPO }) {
+  /**
+   * `upload(url, image, onProgress)` sends the image to the machine and resolves
+   * with { status, body }: Node uses src/ossm/upload-node.js, the extension XHR.
+   */
+  constructor({ link, engine, fetch = globalThis.fetch, repo = RELEASES_REPO, upload = null }) {
     super();
+    this.uploader = upload;
     this.link = link;
     this.engine = engine;
     this.fetch = fetch;
@@ -180,7 +184,7 @@ export class FirmwareUpdater extends EventEmitter {
     let image;
     try {
       const [file, sums] = await Promise.all([this.download(latest.asset), this.download(latest.sums)]);
-      const expected = parseSums(sums.toString('utf8')).get(otaAssetName(latest.version, variant));
+      const expected = parseSums(fromUtf8(sums)).get(otaAssetName(latest.version, variant));
       if (!expected) throw new Error('SHA256SUMS.txt does not list the update image');
       if (sha256(file) !== expected) throw new Error('The download does not match its SHA-256: try again');
       image = file;
@@ -194,7 +198,7 @@ export class FirmwareUpdater extends EventEmitter {
   async download(url) {
     const response = await this.fetch(url, { headers: { 'user-agent': 'ossm-streaming-tools' } });
     if (!response.ok) throw new Error(formatMessage('Download failed ({status})', { status: response.status }));
-    return Buffer.from(await response.arrayBuffer());
+    return new Uint8Array(await response.arrayBuffer());
   }
 
   /** Checks `image` without installing it: returns its info or throws why it does not fit. */
@@ -275,47 +279,20 @@ export class FirmwareUpdater extends EventEmitter {
     }
   }
 
-  upload(url, image) {
-    return new Promise((resolve, reject) => {
-      const target = new URL(url);
-      const request = (target.protocol === 'https:' ? httpsRequest : httpRequest)(target, {
-        method: 'POST',
-        headers: { 'content-type': 'application/octet-stream', 'content-length': image.length },
-      });
-      let sent = 0;
-      let lastProgress = 0;
-      request.setTimeout(UPLOAD_IDLE_TIMEOUT_MS, () => request.destroy(new Error('The OSSM stopped receiving the firmware')));
-      request.on('error', reject);
-      request.on('response', async (response) => {
-        let body = '';
-        for await (const chunk of response) body += chunk;
-        let result = {};
-        try { result = JSON.parse(body); } catch { /* not JSON */ }
-        if (response.statusCode === 200 && result.ok) return resolve();
-        reject(new Error(refusalText(result.reason ?? `HTTP ${response.statusCode}`)));
-        // A refusal can come before the whole image is sent: stop sending
-        request.destroy();
-      });
-      const writeMore = () => {
-        while (sent < image.length) {
-          if (request.destroyed) return;
-          const chunk = image.subarray(sent, sent + UPLOAD_CHUNK);
-          sent += chunk.length;
-          // Progress by what the socket took; the machine reads it as it writes flash
-          const progress = sent / image.length;
-          if (progress - lastProgress >= 0.01 || sent === image.length) {
-            lastProgress = progress;
-            this.setJob({ progress });
-          }
-          if (!request.write(chunk)) {
-            request.once('drain', writeMore);
-            return;
-          }
-        }
-        request.end();
-      };
-      writeMore();
-    });
+  async upload(url, image) {
+    if (!this.uploader) throw new Error('Firmware upload is not available here');
+    let lastProgress = 0;
+    const { status, body } = await this.uploader(url, image, (progress) => {
+      // Progress by what the connection took; the machine reads it as it writes flash
+      if (progress - lastProgress >= 0.01 || progress === 1) {
+        lastProgress = progress;
+        this.setJob({ progress });
+      }
+    }, UPLOAD_IDLE_TIMEOUT_MS);
+    let result = {};
+    try { result = JSON.parse(body); } catch { /* not JSON */ }
+    if (status === 200 && result.ok) return;
+    throw new Error(refusalText(result.reason ?? `HTTP ${status}`));
   }
 
   /** Resolves with the `hello` of the machine once it is back after the restart. */

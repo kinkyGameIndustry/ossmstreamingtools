@@ -60,17 +60,19 @@
       <div id="goal-name"></div>
       <div class="bar"><div id="goal-bar"></div></div>
     </div>
-    <div id="menu" class="card hidden"><div class="label">Tip menu</div><div id="menu-items"></div></div>
+    <div id="menu" class="card hidden"><div class="label" id="menu-label">Tip menu</div><div id="menu-items"></div></div>
     <div id="tips-card" class="card hidden"><div class="label">Latest tips</div><div id="tips"></div></div>
   </div>
 </div>
 <script type="module">
   import { connect, options, escapeHtml } from './client.js';
   import { formatMessage } from './messages.js';
+  import { tokenRange } from './overlay-amounts.js';
 
   const $ = (id) => document.getElementById(id);
   // Settings come from the app (Settings > Overlay); options in the URL win
   let o = {};
+  const site = options.get('site');
   function applyOverlay(settings) {
     o = { ...settings };
     if (options.has('side')) o.side = options.get('side');
@@ -81,6 +83,11 @@
   }
 
   const statusOf = (s) => {
+    if (s.toys?.route === 'toys') {
+      if (!s.toys.ready) return ['Toy output unavailable', 'var(--bad)'];
+      if (s.hold) return ['Paused', 'var(--warn)'];
+      return [s.current ? 'Live' : 'Ready for tips', 'var(--ok)'];
+    }
     if (!s.machine.connected) return ['Machine offline', 'var(--bad)'];
     if (s.machine.fault) return ['Fault', 'var(--bad)'];
     if (s.startupHoming) return ['Calibrating…', 'var(--warn)'];
@@ -90,7 +97,7 @@
     return ['Ready for tips', 'var(--ok)'];
   };
 
-  function renderTips(tips) {
+  function renderTips(tips, mode) {
     const list = $('tips');
     const previous = new Map(Array.from(list.children, (row) => [row.dataset.tip, row]));
     const occurrences = new Map();
@@ -108,7 +115,9 @@
         row.className = 'tip';
         row.dataset.tip = key;
       }
-      const html = `${escapeHtml(o.showNames === false ? 'someone' : tip.user)} <b>${tip.tokens}</b>${tip.item ? ` → ${escapeHtml(tip.item)}` : ''}`;
+      const amount = mode === 'points' ? `${Math.round(tip.points)} pt`
+        : mode === 'tokens' ? `${tip.tokens} tokens${tip.site === site ? '' : ` · ${tip.site}`}` : '';
+      const html = `${escapeHtml(o.showNames === false ? 'someone' : tip.user)}${amount ? ` <b>${escapeHtml(amount)}</b>` : ''}${tip.item ? ` → ${escapeHtml(tip.item)}` : ''}`;
       if (row.dataset.html !== html) {
         row.dataset.html = html;
         row.innerHTML = html;
@@ -121,6 +130,8 @@
 
   function render(s) {
     applyOverlay(s.overlay ?? {});
+    const factor = Object.hasOwn(s.overlayTokenValues ?? {}, site) ? s.overlayTokenValues[site] : null;
+    const mode = o.amountMode === 'tokens' && !(factor > 0) ? 'hidden' : (o.amountMode ?? 'points');
     const [text, color] = statusOf(s);
     $('status-text').textContent = text;
     $('dot').style.background = color;
@@ -142,17 +153,26 @@
     if (s.goal) {
       $('goal-label').textContent = s.goal.done ? 'Goals' : `Goal ${s.goal.index + 1}/${s.goal.count}`;
       $('goal-name').textContent = s.goal.name;
-      $('goal-count').textContent = s.goal.done ? '' : `${Math.floor(s.goal.progress)} / ${s.goal.target}`;
+      const inTokens = mode === 'tokens';
+      const progress = Math.floor(s.goal.progress / (inTokens ? factor : 1));
+      const target = Math.ceil(s.goal.target / (inTokens ? factor : 1));
+      $('goal-count').textContent = s.goal.done || mode === 'hidden' ? '' : `${progress} / ${target}${inTokens ? ' tokens' : ' pt'}`;
       $('goal-bar').style.width = `${Math.min(100, 100 * s.goal.progress / s.goal.target)}%`;
     }
 
-    $('menu').classList.toggle('hidden', !o.showMenu || !s.tipMenu.length);
-    $('menu-items').innerHTML = s.tipMenu.map((i) =>
-      `<div class="item"><span>${escapeHtml(i.name)}</span><span>${i.min}${i.max > i.min ? (i.max >= 100000 ? '+' : `–${i.max}`) : ''}</span></div>`).join('');
+    $('menu-label').textContent = mode === 'hidden' ? 'Tip menu' : `Tip menu · ${mode}`;
+    const menuItems = s.tipMenu.map((item) => {
+      const range = mode === 'tokens' ? tokenRange(item.min, item.max, factor) : item;
+      if (!range) return '';
+      const amount = mode === 'hidden' ? '' : `<span>${escapeHtml(range.min)}${range.max > range.min ? `–${escapeHtml(range.max)}` : ''}</span>`;
+      return `<div class="item"><span>${escapeHtml(item.name)}</span>${amount}</div>`;
+    }).join('');
+    $('menu').classList.toggle('hidden', !o.showMenu || !menuItems);
+    $('menu-items').innerHTML = menuItems;
 
     const tips = o.showTips === false ? [] : s.recentTips.slice(0, 3);
     $('tips-card').classList.toggle('hidden', !tips.length);
-    renderTips(tips);
+    renderTips(tips, mode);
   }
 
   function showOffline() {

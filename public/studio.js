@@ -1,9 +1,10 @@
-import { token } from './client.js';
+import { token, overlayUrl, overlayWindowUrl } from './client.js';
 
 const source = document.getElementById('obs-source');
 source.innerHTML = `
   <label for="obs-url">URL for OBS · Browser source</label>
   <p>In OBS, add a source of the type <strong>Browser</strong>. Paste the full URL and set the size to <strong>1920 × 1080</strong>.</p>
+  <label id="obs-site-label" hidden>Site for token amounts <select id="obs-site"></select></label>
   <div class="small-buttons">
     <textarea id="obs-url" readonly rows="2" spellcheck="false" aria-describedby="obs-note"></textarea>
     <button class="primary" id="obs-copy">Copy OBS URL</button>
@@ -13,9 +14,36 @@ source.innerHTML = `
 const field = document.getElementById('obs-url');
 const copy = document.getElementById('obs-copy');
 const feedback = document.getElementById('obs-feedback');
-const url = new URL('/overlay.html', location.origin);
-url.hash = new URLSearchParams({ token });
-field.value = token ? url.href : 'Open the panel via the link from the terminal.';
+const siteSelect = document.getElementById('obs-site');
+const windowUrl = overlayWindowUrl();
+let windowLink;
+if (windowUrl) {
+  const note = document.createElement('p');
+  note.className = 'hint';
+  note.innerHTML = 'For an OBS Browser source, start the OST overlay helper with <code>npm run overlay</code> or <strong>OST Overlay.command</strong>. For OBS Window Capture, <a target="_blank" rel="noopener">open the overlay in a window</a> and add a green Chroma Key filter.';
+  windowLink = note.querySelector('a');
+  source.append(note);
+}
+
+function updateObsUrl() {
+  const site = siteSelect.value;
+  field.value = token ? overlayUrl(site) : 'Open the panel via the link from the terminal.';
+  if (windowLink) windowLink.href = overlayWindowUrl(site);
+  feedback.textContent = '';
+}
+
+export function setOverlaySites(sites) {
+  const selected = siteSelect.value;
+  const labels = { chaturbate: 'Chaturbate', stripchat: 'Stripchat', bongacams: 'BongaCams', cam4: 'CAM4', myfreecams: 'MyFreeCams' };
+  siteSelect.replaceChildren(new Option('Shared overlay', ''), ...sites.map((site) => new Option(labels[site] ?? site, site)));
+  siteSelect.value = sites.includes(selected) ? selected : '';
+  document.getElementById('obs-site-label').hidden = !sites.length;
+  updateObsUrl();
+}
+
+addEventListener('storage', event => { if (event.key === 'ost.helperPort') updateObsUrl(); });
+siteSelect.onchange = updateObsUrl;
+updateObsUrl();
 field.onclick = () => field.select();
 copy.disabled = !token;
 copy.onclick = async () => {
@@ -49,12 +77,13 @@ const descriptions = {
   'control-approve': 'Creates a private link and puts the viewer in the queue.',
   'control-refuse': 'Refuses the request. The viewer gets no link.',
   'control-revoke': 'Ends the viewer turn and invalidates the private link.',
+  'page-toys': 'Connect your OSSM and toys and choose which devices respond to tips.',
   'page-comfort': 'Limit speed, depth and stroke. The live depth test is here too.',
   'page-behavior': 'Choose how the OSSM reacts to pauses and an empty queue.',
   'page-tips': 'Link token amounts to patterns, duration and viewer control.',
   'page-goals': 'Set a goal amount and an optional reward.',
   'page-links': 'Choose who may take control, which patterns are available and how long links stay valid.',
-  'page-sites': 'Set per platform how many points a token is worth.',
+  'page-sites': 'Connect tip sources and set token values for each site.',
   'page-overlay': 'Copy the OBS URL and choose which information appears on screen.',
 };
 
