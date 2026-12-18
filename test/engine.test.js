@@ -159,6 +159,24 @@ test('pause freezes the timer; nothing resumes by itself', () => {
   assert.equal(machine.sent.filter((c) => c[0] === 'resume').length, 0);
 });
 
+test('resuming in a browser worker calls the native timer with its global receiver', (t) => {
+  const machine = fakeMachine();
+  machine.info.state.engine = 'paused';
+  machine.info.status.motor = 'paused';
+  const scheduled = [];
+  t.mock.method(globalThis, 'setTimeout', function (callback, delay) {
+    if (this !== globalThis) throw new TypeError('Illegal invocation');
+    scheduled.push({ callback, delay });
+  });
+  const engine = new TipEngine(CONFIG, machine);
+  assert.equal(engine.resume(), null);
+  assert.equal(scheduled.length, 1);
+  assert.equal(scheduled[0].delay, 300);
+  assert.equal(machine.info.state.engine, 'paused');
+  scheduled[0].callback();
+  assert.equal(machine.info.state.engine, 'playing');
+});
+
 test('a scheduled pattern resume cannot interrupt the pause before mouse control', () => {
   const machine = fakeMachine();
   machine.info.state.engine = 'paused';
@@ -628,4 +646,192 @@ test('passes the mouse-control acceleration limit to firmware that supports it, 
   machine.info.hello = { ...machine.info.hello }; // reconnected
   run(200);
   assert.deepEqual(machine.sent.filter(([, v]) => v?.acceleration !== undefined).map(([, v]) => v.acceleration), [0.05, 0.2, 0.2]);
+});
+
+test('NextGen Torque sets force before enabling and plays the firmware pattern by name', () => {
+  const { machine, engine, run } = setup(withBehavior({ torqueMode: 'on', torqueOutput: 35 }));
+  machine.info.state.tracking = { on: false, output: 100 };
+  machine.canSetTorque = () => true;
+  machine.setTorqueOutput = (output) => { machine.sent.push(['force', output]); return true; };
+  machine.setTorque = (on) => { machine.sent.push(['torque', on]); return true; };
+  machine.patternIndex = (name) => name === 'Simple Stroke' ? 8 : null;
+  engine.resume();
+  engine.addTip({ tokens: 10 });
+  run(500);
+  assert.deepEqual(machine.sent.filter(([c]) => ['force', 'torque', 'play'].includes(c)), [
+    ['force', 35], ['torque', true], ['play', 8],
+  ]);
+});
+
+for (const [mode, reverseDepth, depth, position] of [
+  ['park-near', false, 0.07, 0.07],
+  ['park-out', true, 0.07, 1],
+]) {
+  test(`empty queue: ${mode} sends one move, then pauses and starts on the next tip`, () => {
+    const { machine, engine, run } = setup(withBehavior(
+      { whenIdle: mode, idleParkDepth: depth }, { ossm: { reverseDepth } },
+    ));
+    Object.assign(machine.info.hello, { minPosition: 10, maxPosition: 110, maxVelocity: 100 });
+    Object.assign(machine.info.status, { homing: 'homed', motor: 'ready' });
+    machine.info.state.engine = 'ready';
+    machine.canMove = () => true;
+    machine.move = (target) => {
+      machine.sent.push(['move', target]);
+      machine.info.state.engine = 'manual';
+      engine.onMachineState(machine.info.state);
+      return true;
+    };
+    machine.pause = () => {
+      machine.sent.push(['pause']);
+      machine.info.state.engine = 'ready';
+      engine.onMachineState(machine.info.state);
+      return true;
+    };
+
+    engine.start();
+    engine.addTip({ tokens: 10 });
+    run(1000);
+    engine.clearQueue();
+    run(1000);
+    assert.ok(!machine.sent.some(([command]) => command === 'move'), 'the active tip finishes');
+    run(10000);
+    const move = machine.sent.findIndex(([command]) => command === 'move');
+    assert.deepEqual(machine.sent.slice(move - 1), [
+      ['set', { depth: position, stroke: 0, speed: 0.1 }], ['move', position],
+    ]);
+    machine.info.motion = { phase: 'moving', position: 10 + 100 * position };
+    run(200);
+    assert.equal(machine.info.state.engine, 'manual');
+    machine.info.motion = { phase: 'ready', position: 10 + 100 * position };
+    run(1000);
+    assert.equal(machine.info.state.engine, 'ready');
+    assert.equal(machine.sent.filter(([command]) => command === 'pause').length, 1);
+    assert.equal(engine.hold, null);
+
+    engine.addTip({ tokens: 10 });
+    run(1000);
+    assert.equal(machine.info.state.engine, 'playing');
+    assert.equal(machine.sent.filter(([command]) => command === 'move').length, 1);
+  });
+}
+
+test('retraction falls back to pausing on firmware without manual movement', () => {
+  const { machine, engine, run } = setup(withBehavior({ whenIdle: 'park-out' }));
+  engine.resume();
+  engine.addTip({ tokens: 10 });
+  run(15000);
+  assert.equal(machine.info.state.engine, 'paused');
+  assert.equal(engine.hold, null);
+});
+
+test('parking depth and Torque force settings are validated and saved', () => {
+  const { settings, errors } = validateSettings({
+    behavior: { whenIdle: 'park-near', idleParkDepth: 0.075, torqueMode: 'on', torqueOutput: 0 },
+  });
+  assert.deepEqual(errors, []);
+  assert.equal(settings.behavior.whenIdle, 'park-near');
+  assert.equal(settings.behavior.idleParkDepth, 0.075);
+  assert.equal(settings.behavior.torqueMode, 'on');
+  assert.equal(settings.behavior.torqueOutput, 5);
+});
+
+test('START accepts ready after homing from firmware with a separate ready mode', () => {
+  const { machine, engine, run } = setup();
+  machine.info.status.motor = 'disabled';
+  machine.patternIndex = (name) => name === 'None' ? 14 : null;
+  assert.equal(engine.start(), null);
+  run(100);
+  machine.info.state.engine = 'ready';
+  Object.assign(machine.info.status, { motor: 'ready', homing: 'homed' });
+  run(100);
+  assert.equal(engine.startupHoming, null);
+  assert.equal(engine.hold, null);
+});
+
+test('about five euros selects the same 50-point action across the five sites', () => {
+  const { engine } = setup({
+    ...CONFIG,
+    tipMenu: [{ ...CONFIG.tipMenu[0], min: 50, max: 50 }],
+  });
+  for (const [site, tokens] of Object.entries({
+    chaturbate: 44, stripchat: 43, bongacams: 70, cam4: 25, myfreecams: 54,
+  })) {
+    const tip = engine.addTip({ site, tokens });
+    assert.equal(tip.item?.name, 'Soft', site);
+    assert.ok(Math.abs(tip.points - 50) < 0.5, site);
+  }
+  engine.configure({ ...CONFIG, sites: { cam4: { tokenValue: 1 } } });
+  assert.equal(engine.addTip({ site: 'cam4', tokens: 25 }).points, 25);
+  assert.equal(engine.snapshot().overlayTokenValues.cam4, 1);
+});
+
+test('toy-only action pauses the OSSM, waits for acknowledgement, then resumes the next pattern', () => {
+  const { machine, engine, run } = setup({ ...CONFIG, goals: [], toys: { route: 'both' } });
+  engine.resume();
+  engine.addTip({ tokens: 10 });
+  run(300);
+  machine.pause = () => { machine.sent.push(['pause']); return true; };
+  engine.enqueue({ name: 'Only toy', mode: 'replace', ossmEnabled: false, seconds: 1 }, {});
+  engine.addTip({ tokens: 10 });
+  run(400);
+  assert.equal(engine.current.remainingMs, 1000);
+  assert.deepEqual(machine.sent.at(-1), ['pause']);
+  machine.info.state.engine = 'paused';
+  engine.onMachineState(machine.info.state);
+  run(900);
+  assert.equal(engine.current.remainingMs, 100);
+  assert.equal(machine.info.state.engine, 'paused');
+  run(100);
+  assert.equal(engine.current.item.name, 'Soft');
+  assert.equal(machine.info.state.engine, 'playing');
+});
+
+test('toy reward stays still on resume, without idle motion or a delayed resume', () => {
+  const machine = fakeMachine();
+  machine.info.state.engine = 'paused';
+  const scheduled = [];
+  const engine = new TipEngine({ ...CONFIG, tipMenu: [], toys: { route: 'both' },
+    goals: [{ name: 'Reward', tokens: 5, action: { ...CONFIG.tipMenu[0], ossmEnabled: false } }],
+  }, machine, { schedule: fn => scheduled.push(fn) });
+  engine.resume();
+  engine.addTip({ tokens: 5 });
+  scheduled[0]();
+  engine.tick(100);
+  engine.pause();
+  engine.resume();
+  engine.tick(100);
+  assert.equal(engine.current.site, 'goal');
+  assert.equal(engine.current.remainingMs, 9900);
+  assert.equal(scheduled.length, 1);
+  assert(!machine.sent.some(([command]) => ['play','resume','move'].includes(command)));
+});
+
+test('session torque overrides a tip, then the original firmware mode is restored', () => {
+  const { machine, engine } = setup();
+  machine.info.state.tracking = { on: false, output: 65 };
+  machine.canSetTorque = () => true;
+  machine.setTorqueOutput = output => { machine.sent.push(['force', output]); return true; };
+  machine.setTorque = on => { machine.sent.push(['torque', on]); return true; };
+  engine.current = { item: { torqueMode: 'on', torqueOutput: 22 } };
+  engine.syncTorque();
+  engine.torqueOverride = { torqueMode: 'on', torqueOutput: 14 };
+  engine.syncTorque();
+  engine.torqueOverride = null;
+  engine.current = null;
+  engine.syncTorque();
+  assert.deepEqual(machine.sent.filter(([c]) => c === 'force'), [['force',22],['force',14]]);
+  assert.deepEqual(machine.sent.at(-1), ['torque', false]);
+});
+
+test('actions and rewards keep independent toy levels, device routing and torque', () => {
+  const item = { ...CONFIG.tipMenu[0], ossmEnabled: false, toyIntensity: 0.18, torqueMode: 'on', torqueOutput: 28 };
+  const { settings, errors } = validateSettings({ ...CONFIG, tipMenu: [item],
+    goals: [{ name: 'Test', tokens: 5, action: item }] });
+  assert.deepEqual(errors, []);
+  for (const action of [settings.tipMenu[0], settings.goals[0].action]) {
+    assert.equal(action.speed, 0.3);
+    assert.equal(action.toyIntensity, 0.18);
+    assert.equal(action.ossmEnabled, false);
+    assert.equal(action.torqueOutput, 28);
+  }
 });

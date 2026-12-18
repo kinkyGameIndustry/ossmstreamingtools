@@ -5,7 +5,7 @@
 //
 // NOTE: written from the public API description, not yet tested against a live account.
 
-import { EventEmitter } from 'node:events';
+import { EventEmitter } from '../lib/emitter.js';
 import { formatMessage } from '../../public/messages.js';
 
 const TIMEOUT_SECONDS = 30;
@@ -17,6 +17,8 @@ export class ChaturbateSource extends EventEmitter {
     this.startUrl = url;
     this.running = false;
     this.connected = false;
+    /** The last problem reaching the Events API, shown in the control room. */
+    this.error = null;
   }
 
   start() {
@@ -44,6 +46,7 @@ export class ChaturbateSource extends EventEmitter {
         const body = await response.json();
         if (!this.connected) {
           this.connected = true;
+          this.error = null;
           this.emit('log', 'info', 'chaturbate: connected');
         }
         for (const event of body.events ?? []) this.handle(event);
@@ -51,6 +54,7 @@ export class ChaturbateSource extends EventEmitter {
       } catch (error) {
         if (!this.running) return;
         this.connected = false;
+        this.error = error.message;
         this.emit('log', 'warn', formatMessage('chaturbate: {error}, retrying in {seconds}s', { error: error.message, seconds: RETRY_MS / 1000 }));
         await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
       }

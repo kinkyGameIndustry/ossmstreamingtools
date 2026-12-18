@@ -59,11 +59,12 @@
   .choice input { margin-top: 4px; accent-color: var(--accent); }
   .choice small { display: block; color: var(--muted); }
   .tag { font-size: 12px; color: var(--ok); font-weight: 650; margin-left: 6px; }
-  input[type=text], input[type=number], select { font: inherit; padding: 7px 9px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--text); width: 100%; min-width: 0; }
+  input[type=text], input[type=password], input[type=number], select { font: inherit; padding: 7px 9px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--text); width: 100%; min-width: 0; }
   button { font: inherit; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); cursor: pointer; }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 650; }
   button.remove { color: var(--bad); }
   .rows { display: grid; gap: 10px; }
+  .site-row { display: grid; grid-template-columns: minmax(9em, 1fr) 2fr; gap: 10px; align-items: center; margin-bottom: 8px; }
   .row { border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); align-items: end; }
   .row label { display: grid; gap: 3px; font-size: 13px; color: var(--muted); }
   .row .wide { grid-column: span 2; }
@@ -143,6 +144,33 @@
     <div id="ramps"></div>
   </section>
 
+  <section class="card" id="page-toys" hidden>
+    <h2>OSSM &amp; Toys</h2>
+    <fieldset id="toy-route" disabled>
+      <legend>Which devices should respond to tips?</legend>
+      <div class="choices">
+        <label class="choice"><input type="radio" name="route" value="ossm"><strong>OSSM only</strong></label>
+        <label class="choice"><input type="radio" name="route" value="toys"><strong>Toys only</strong></label>
+        <label class="choice"><input type="radio" name="route" value="both"><strong>OSSM and toys</strong></label>
+      </div>
+      <p class="hint">Changing devices pauses playback when you save. Press START in the control panel to resume.</p>
+    </fieldset>
+    <div class="device" id="ossm-settings" hidden>
+      <div class="device-title"><h2>OSSM connection</h2><span id="ossm-status" role="status">Checking…</span></div>
+      <div id="connection" class="rows"></div>
+      <p class="hint">OST connects automatically after saving when OSSM is selected. It retries while the machine is offline.</p>
+      <form id="pair-ossm" hidden>
+        <label for="pair-code">Enter the current six-digit code from your remote to take control.</label>
+        <div class="fw-actions">
+          <input id="pair-code" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="off" placeholder="Control code">
+          <button>Request control</button>
+        </div>
+        <span id="pair-feedback" role="status"></span>
+      </form>
+    </div>
+    <div class="device" id="toy-settings" hidden></div>
+  </section>
+
   <section class="card" id="page-behavior" hidden>
     <h2>Behavior &amp; queue</h2>
     <p class="intro">How tip control responds. The recommended choices are the safest.</p>
@@ -158,31 +186,46 @@
 
   <section class="card" id="page-tips" hidden>
     <h2>Tip menu</h2>
-    <p class="intro">With a range of 25 to 49 tokens, a tip of 30 picks this action.
-      <strong>Queue</strong>: joins at the back. <strong>Replace</strong>: takes over the current action.
-      <strong>Add time</strong>: the same action that is already running gets extra time.</p>
+    <p class="intro">Set each action in OST points. Preview a tip to check the match without moving any devices.</p>
+    <div class="menu-preview">
+      <label>Preview amounts in<select id="menu-site"><option value="">OST points</option></select></label>
+      <label>Tip amount<input id="menu-amount" type="number" min="1" step="1" value="25"></label>
+      <div>Matching action<output id="menu-match" aria-live="polite"></output></div>
+    </div>
+    <div class="menu-tools">
+      <span class="hint" id="menu-count"></span>
+      <button id="menu-sort" disabled>Sort by points</button>
+      <button id="add-item" class="primary" disabled>+ Add action</button>
+    </div>
     <div id="menu" class="rows"></div>
-    <p style="margin:10px 0 0"><button id="add-item">+ Add action</button></p>
   </section>
 
   <section class="card" id="page-links" hidden>
     <h2>Viewer links</h2>
-    <p class="intro">With a tip menu row of the type <strong>Control by tipper</strong>, a viewer buys time
-      to operate the machine themselves through a one-time link. The link works on one device. Your PAUSE and STOP always take priority,
+    <p class="intro">Choose <strong>Control by tipper</strong> in Tip menu for the OSSM or the default toy. A viewer buys time
+      to control that device through a one-time link. The link works on one device. Your PAUSE and STOP always take priority,
       and in the panel you can take back control at any time.</p>
     <div id="remote"></div>
   </section>
 
   <section class="card" id="page-goals" hidden>
     <h2>Tip goals</h2>
-    <p class="intro">Consecutive goals in tokens. A reward joins the queue as soon as the goal is reached.</p>
+    <p class="intro">Consecutive goals in OST points. A reward joins the queue as soon as the goal is reached.</p>
+    <div class="menu-preview">
+      <label>Preview amounts in<select id="goal-site"><option value="">OST points</option></select></label>
+      <label>Total from zero<input id="goal-amount" type="number" min="0" step="1" value="500"></label>
+      <div>Goals reached<output id="goal-match" aria-live="polite"></output></div>
+    </div>
+    <div class="menu-tools"><span id="goal-count" class="hint"></span><button id="add-goal" class="primary" disabled>+ Add goal</button></div>
     <div id="goals" class="rows"></div>
-    <p style="margin:10px 0 0"><button id="add-goal">+ Add goal</button></p>
   </section>
 
   <section class="card" id="page-sites" hidden>
     <h2>Sites</h2>
-    <p class="intro">At factor 1, a tip of 50 tokens counts as 50 points. At factor 2 that becomes 100 points.</p>
+    <div id="tip-sources"></div>
+    <h2>Token values</h2>
+    <p class="intro">OST multiplies site tokens by the factor below. One point represents about €0.10 of viewer spending at the reference rates, so 50 points is about €5. Pack size, country and payment method affect the real price.</p>
+    <p><button id="site-defaults" type="button">Use reference rates</button></p>
     <div id="sites"></div>
   </section>
 
@@ -250,7 +293,9 @@
 </div>
 
 <script type="module">
-  import { token, escapeHtml } from './client.js';
+  import { setupTipMenu } from './tip-menu.js';
+  import { setOverlaySites } from './studio.js';
+  import { token, escapeHtml, post } from './client.js';
   import { formatMessage } from './messages.js';
   import { setupDepthPreview } from './depth-preview.js';
   import { setupNavigation } from './settings-nav.js';
@@ -258,10 +303,36 @@
   import { setupMachineCode } from './machine-code.js';
 
   const $ = (id) => document.getElementById(id);
+  function showMachine(machine) {
+    const badge = $('ossm-status');
+    const label = !machine ? 'Status unavailable' : !machine.connected ? 'Offline'
+      : machine.inControl ? 'Connected · in control' : 'Connected · view only';
+    if (badge.textContent !== label) badge.textContent = label;
+    badge.dataset.ready = Boolean(machine?.connected && machine.inControl);
+    $('pair-ossm').hidden = !machine?.connected || machine.inControl;
+    if ($('pair-ossm').hidden) {
+      $('pair-code').value = '';
+      $('pair-feedback').textContent = '';
+    }
+  }
+  $('pair-ossm').onsubmit = async (event) => {
+    event.preventDefault();
+    if (dirty || saving) {
+      $('pair-feedback').textContent = 'Save or discard your changes before requesting control.';
+      return;
+    }
+    $('pair-feedback').textContent = 'Request sent. If the status stays view only, check the code on your remote.';
+    try {
+      await post('code', { code: $('pair-code').value });
+      $('pair-code').value = '';
+    } catch (error) {
+      $('pair-feedback').textContent = error.message;
+    }
+  };
   const { setDepthLimits, stop } = setupDepthPreview((limits) => {
     Object.assign(s.limits, limits);
     markDirty();
-  });
+  }, showMachine);
   $('back').href = `panel.html#token=${encodeURIComponent(token)}`;
   const showError = setupNavigation(stop);
   setupFirmware();
@@ -269,6 +340,7 @@
   let saved = null;      // last saved settings
   let s = null;          // settings being edited
   let patterns = [];
+  let defaultTokenValues = {};
   let patternDetails = new Map();
   let dirty = false;
   let saving = false;
@@ -287,6 +359,11 @@
   const markDirty = () => { dirty = true; status('Unsaved changes'); };
   function status(textValue, kind = '') {
     $('save').disabled = $('reset').disabled = !dirty || saving;
+    const connection = s?.connection;
+    const connecting = dirty && connection && s.toys.route !== 'toys' && (
+      connection.url !== saved.connection.url || connection.key || saved.toys.route === 'toys'
+    );
+    $('save').textContent = connecting ? 'Save all & connect' : 'Save all';
     $('status').textContent = textValue;
     $('status').className = kind;
   }
@@ -301,7 +378,7 @@
     const out = wrap.querySelector('output');
     input.value = get();
     out.textContent = format(Number(input.value));
-    input.oninput = () => { set(Number(input.value)); out.textContent = format(Number(input.value)); markDirty(); };
+    input.oninput = () => { set(Number(input.value)); if (id === 'maxSpeed') refreshMenu(); out.textContent = format(Number(input.value)); markDirty(); };
     container.append(wrap);
   }
 
@@ -338,8 +415,15 @@
   // ---- Behaviour ----
   const BEHAVIOR = [
     ['whenIdle', 'When the queue is empty', [
-      ['pause', 'Slow down gently and pause', 'The next tip continues right away.', true],
+      ['pause', 'Slow down and pause in place', 'The next tip continues from there.', true],
+      ['park-near', 'Retract to a set position', 'Uses manual positioning on supported firmware.'],
+      ['park-out', 'Retract fully', 'Moves to the 0% depth end of the calibrated range.'],
       ['idle-pattern', 'Play an idle pattern', 'Choose the pattern and settings below.'],
+    ]],
+    ['torqueMode', 'Torque during tip control', [
+      ['machine', 'Use the machine setting', 'Use the Torque setting currently on the OSSM.', true],
+      ['on', 'Enable Torque', 'Use the force percentage below on firmware with the Torque switch.'],
+      ['off', 'Disable Torque', 'Turn off the firmware Torque switch during tip control.'],
     ]],
     ['resumeFrom', 'After START or RESUME, and after an empty queue', [
       ['zero', 'Build up from standstill', 'Starts very slowly and speeds up at the ramp-up rate from Comfort limits.', true],
@@ -361,15 +445,39 @@
         ${options.map(([value, title, help, recommended]) => `
           <label class="choice"><input type="radio" name="${key}" value="${value}" ${s.behavior[key] === value ? 'checked' : ''}>
             <span>${title}${recommended ? `<span class="tag">recommended</span>` : ''}<small>${help}</small></span></label>`).join('')}
-      </div></fieldset>`).join('');
+      </div>${key === 'whenIdle' ? '<div id="idle-park-depth"></div>' : ''}
+      ${key === 'torqueMode' ? '<div id="torque-output"></div>' : ''}</fieldset>`).join('');
     for (const input of $('behavior').querySelectorAll('input[type=radio]')) {
-      input.onchange = () => { s.behavior[input.name] = input.value; markDirty(); renderIdle(); };
+      input.onchange = () => { s.behavior[input.name] = input.value; markDirty(); renderIdle(); renderIdleControls(); };
     }
     renderIdle();
+    renderIdleControls();
     const q = $('maxQueue');
     q.value = s.maxQueue;
     q.nextElementSibling.textContent = s.maxQueue;
     q.oninput = () => { s.maxQueue = Number(q.value); q.nextElementSibling.textContent = q.value; markDirty(); };
+  }
+
+  function renderIdleControls() {
+    const park = $('idle-park-depth');
+    const torque = $('torque-output');
+    park.replaceChildren();
+    torque.replaceChildren();
+    if (s.behavior.whenIdle === 'park-near') {
+      park.innerHTML = field('Parking depth %', pctInput('idleParkDepth', s.behavior.idleParkDepth))
+        + '<p class="hint">0% is fully retracted. Parking can go below minimum pattern depth and stays within maximum depth and firmware limits.</p>';
+      park.querySelector('input').oninput = (e) => {
+        s.behavior.idleParkDepth = Math.min(100, Math.max(0, Number(e.target.value))) / 100;
+        markDirty();
+      };
+    }
+    if (s.behavior.torqueMode === 'on') {
+      torque.innerHTML = field('Torque force %', num('torqueOutput', s.behavior.torqueOutput, 5, 100, 1));
+      torque.querySelector('input').oninput = (e) => {
+        s.behavior.torqueOutput = Math.min(100, Math.max(5, Number(e.target.value)));
+        markDirty();
+      };
+    }
   }
 
   function renderIdle() {
@@ -383,21 +491,145 @@
 
   // ---- Rows (tip menu, idle, goals) ----
   function field(label, html, cls = '') { return `<label class="${cls}">${label}${html}</label>`; }
+  function patternOptions(value) {
+    const list = patterns.includes(value) || !value ? patterns : [value, ...patterns];
+    return list.map((p) => `<option ${p === value ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('');
+  }
+
   function patternSelect(value) {
-    const list = patterns.length ? patterns : [value].filter(Boolean);
-    const options = list.includes(value) ? list : [value, ...list].filter(Boolean);
-    return `<select data-k="pattern">${options.map((p) => `<option ${p === value ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')}</select>`;
+    return `<select data-k="pattern">${patternOptions(value)}</select>`;
   }
   const num = (k, v, min, max, step) => `<input type="number" data-k="${k}" value="${v ?? ''}" min="${min}" max="${max}" step="${step}">`;
   const pctInput = (k, v) => `<input type="number" data-k="${k}" data-pct value="${Math.round((v ?? 0) * 100)}" min="0" max="100" step="1">`;
+
+  function toyActionEditor(item) {
+    const editor = document.createElement('details');
+    editor.className = 'wide';
+    editor.innerHTML = `<summary>Toy outputs</summary>
+      <label>Assignment<select>
+        <option value="default">Default toy · separate intensity</option>
+        <option value="linked">Default toy · follow OSSM speed</option>
+        <option value="custom">Choose toys and intensities</option>
+        <option value="off">No toys</option>
+      </select></label>
+      <div class="toy-level"><span>Toy intensity</span>
+        <input type="range" min="0" max="100" aria-label="Toy intensity">
+        <input type="number" min="0" max="100" aria-label="Toy intensity %" data-k="toyIntensity">%
+      </div>
+      <p class="hint">Maximum toy intensity is ${pct(s.toys.maxIntensity)}.</p>
+      <div class="rows"></div>`;
+    const select = editor.querySelector('select');
+    const list = editor.querySelector('.rows');
+    const level = editor.querySelector('.toy-level');
+    const [bar, box] = level.querySelectorAll('input');
+    let custom = item.toyOutputs ?? [];
+    let independent = item.toyIntensity;
+    select.value = item.toyOutputs === undefined ? (independent === undefined ? 'linked' : 'default')
+      : custom.length ? 'custom' : 'off';
+    editor.syncSpeed = (only) => {
+      select.querySelector('[value=linked]').hidden = only;
+      if (only && select.value === 'linked') select.value = 'default';
+      level.hidden = select.value !== 'default';
+      bar.value = box.value = Math.round((item.toyIntensity ?? item.speed) * 100);
+    };
+    bar.oninput = box.oninput = (e) => {
+      independent = item.toyIntensity = Math.max(0, Math.min(100, Number(e.target.value))) / 100;
+      if (e.target === bar) box.value = bar.value;
+      else bar.value = box.value;
+      markDirty();
+    };
+
+    async function renderChoices() {
+      list.replaceChildren();
+      if (select.value !== 'custom') return;
+      const hint = document.createElement('p');
+      hint.className = 'hint';
+      hint.textContent = `Select one or more outputs. The global limit is ${Math.round(s.toys.maxIntensity * 100)}%. Leave all unchecked to run this action without toys.`;
+      list.append(hint);
+      let targets = [];
+      let ambiguous = false;
+      let loaded = false;
+      try {
+        const response = await fetch('/api/toys', { headers: { 'x-token': token } });
+        const status = await response.json();
+        if (response.ok) {
+          loaded = true;
+          targets = s.toys.provider === 'xtoys' ? status.webhooks : status.targets;
+          ambiguous = s.toys.provider === 'buttplug' && status.devices.flatMap(({ outputs }) => outputs).length > targets.length;
+        }
+      } catch { /* Saved assignments can still be edited offline. */ }
+      if (!editor.isConnected || select.value !== 'custom' || hint.parentNode !== list) return;
+      const available = new Map(targets.map((target) => [target.id, target]));
+      const choices = new Map([...available, ...item.toyOutputs.filter(({ id }) => !available.has(id)).map((target) => [target.id, target])]);
+      if (!loaded) hint.textContent = 'Could not load connected toys. Saved assignments are still editable.';
+      else if (ambiguous) hint.textContent = 'Give identical devices distinct display names in Intiface before assigning them.';
+      else if (!choices.size) hint.textContent = 'Connect and find your toys under Settings → OSSM & Toys, then reopen this section.';
+      for (const [id, target] of choices) {
+        const line = document.createElement('div');
+        line.className = 'toy-level';
+        const label = document.createElement('label');
+        label.className = 'check';
+        const check = document.createElement('input');
+        check.type = 'checkbox';
+        const assigned = item.toyOutputs.find((entry) => entry.id === id);
+        check.checked = Boolean(assigned);
+        label.append(check, ` ${target.name}${available.has(id) ? '' : ' (unavailable)'}`);
+        const intensity = document.createElement('input');
+        intensity.type = 'number';
+        intensity.min = 0;
+        intensity.max = 100;
+        intensity.step = 1;
+        intensity.setAttribute('aria-label', `${target.name} intensity %`);
+        intensity.value = Math.round((assigned?.intensity ?? 0.3) * 100);
+        intensity.disabled = !check.checked;
+        const value = () => Math.min(100, Math.max(0, Number(intensity.value))) / 100;
+        check.onchange = () => {
+          if (check.checked) item.toyOutputs.push({ id, name: target.name, intensity: value() });
+          else item.toyOutputs = item.toyOutputs.filter((entry) => entry.id !== id);
+          intensity.disabled = !check.checked;
+          markDirty();
+        };
+        intensity.oninput = () => {
+          const entry = item.toyOutputs.find((output) => output.id === id);
+          if (entry) { entry.intensity = value(); markDirty(); }
+        };
+        const pct = document.createElement('span');
+        pct.textContent = '%';
+        const level = document.createElement('input');
+        level.type = 'range';
+        level.value = intensity.value;
+        level.disabled = intensity.disabled;
+        level.setAttribute('aria-label', target.name + ' intensity');
+        level.oninput = () => { intensity.value = level.value; intensity.oninput(); };
+        intensity.addEventListener('input', () => { level.value = intensity.value; });
+        check.addEventListener('change', () => { level.disabled = intensity.disabled; });
+        line.append(label, level, intensity, pct);
+        list.append(line);
+      }
+    }
+
+    editor.ontoggle = () => { if (editor.open) renderChoices(); };
+    select.onchange = () => {
+      if (item.toyOutputs?.length) custom = item.toyOutputs;
+      if (select.value === 'custom') item.toyOutputs = custom;
+      else if (select.value === 'off') item.toyOutputs = [];
+      else delete item.toyOutputs;
+      if (select.value === 'default') item.toyIntensity = independent ?? item.speed;
+      if (select.value === 'linked') delete item.toyIntensity;
+      editor.syncSpeed(s.toys.route === 'toys' || item.ossmEnabled === false);
+      markDirty();
+      renderChoices();
+    };
+    return editor;
+  }
 
   function actionRow(item, { amounts, remove, onRemove, title = true }) {
     const row = document.createElement('div');
     row.className = 'row';
     row.innerHTML = [
       title ? field('Name', `<input type="text" data-k="name" value="${escapeHtml(item.name ?? '')}" maxlength="40">`, 'wide') : '',
-      amounts ? field('Min tokens', num('min', item.min, 1, 1000000, 1)) : '',
-      amounts ? field('Max tokens', num('max', item.max, 1, 1000000, 1)) : '',
+      amounts ? field('Min points', num('min', item.min, 1, 1000000, 1)) : '',
+      amounts ? field('Max points', num('max', item.max, 1, 1000000, 1)) : '',
       field('Pattern', patternSelect(item.pattern), 'wide'),
       field('Speed %', pctInput('speed', item.speed)),
       field('Depth %', pctInput('depth', item.depth)),
@@ -428,8 +660,8 @@
     row.className = 'row';
     row.innerHTML = [
       field('Name', `<input type="text" data-k="name" value="${escapeHtml(item.name ?? '')}" maxlength="40">`, 'wide'),
-      field('Min tokens', num('min', item.min, 1, 1000000, 1)),
-      field('Max tokens', num('max', item.max, 1, 1000000, 1)),
+      field('Min points', num('min', item.min, 1, 1000000, 1)),
+      field('Max points', num('max', item.max, 1, 1000000, 1)),
       field('Minutes of control', `<input type="number" data-k="minutes" value="${Math.round((item.seconds ?? 180) / 6) / 10}" min="0.5" max="60" step="0.5">`),
       field('With multiple tips', `<select data-k="mode">
         <option value="queue" ${item.mode !== 'replace' ? 'selected' : ''}>Queue</option>
@@ -448,83 +680,293 @@
     return row;
   }
 
-  function renderMenu(expand = -1) {
-    $('menu').innerHTML = '';
-    s.tipMenu.forEach((item, i) => {
-      const remove = () => { s.tipMenu.splice(i, 1); renderMenu(); };
-      const wrap = document.createElement('details');
-      wrap.open = expand === i;
-      const summary = document.createElement('summary');
-      function describe() {
-        const amount = item.min === item.max ? item.min : `${item.min}–${item.max}`;
-        summary.innerHTML = `<span>${escapeHtml(item.name || 'Name missing')}<small>${escapeHtml(amount)} tokens · ${escapeHtml(item.seconds)} s</small></span>`;
-      }
-      describe();
-      wrap.append(summary);
-      wrap.addEventListener('input', describe);
-      wrap.addEventListener('change', describe);
-      const type = document.createElement('label');
-      type.className = 'check';
-      type.innerHTML = `Type <select style="width:auto"><option value="action">Action (pattern)</option><option value="control">Control by tipper</option></select>`;
-      const select = type.querySelector('select');
-      select.value = item.type === 'control' ? 'control' : 'action';
-      select.onchange = () => {
-        if (select.value === 'control') {
-          s.tipMenu[i] = { type: 'control', name: 'Control', min: item.min, max: item.max, seconds: 180, mode: 'queue' };
-        } else {
-          s.tipMenu[i] = { type: 'action', name: item.name, min: item.min, max: item.max, pattern: patterns[0] ?? 'Simple Stroke', speed: 0.3, depth: 0.6, stroke: 0.5, sensation: 0, seconds: 30, mode: 'queue' };
-        }
-        markDirty(); renderMenu(i);
-      };
-      wrap.append(type, item.type === 'control' ? controlRow(item, remove) : actionRow(item, { amounts: true, remove: true, onRemove: remove }));
-      $('menu').append(wrap);
-    });
-    if (!s.tipMenu.length) $('menu').innerHTML = `<p class="hint">No actions yet: tips then only count towards goals.</p>`;
-  }
+  const { render: renderMenu, refresh: refreshMenu, validate: validateMenu, deviceFields, describeOutputs } = setupTipMenu({
+    settings: () => s, actionRow, controlRow, toyActionEditor, markDirty,
+    firstPattern: () => patterns[0] ?? 'Simple Stroke',
+    viewerLinks: () => features.viewerLinks !== false,
+  });
 
-  function renderGoals() {
-    $('goals').innerHTML = '';
+  function renderGoals(expand = -1) {
+    const goals = $('goals');
+    goals.replaceChildren();
+    $('goal-count').textContent = s.goals.length + ' / 20 goals';
+    $('add-goal').disabled = s.goals.length >= 20;
+    function summarize() {
+      const site = $('goal-site').value;
+      const factor = s.sites[site]?.tokenValue ?? defaultTokenValues[site] ?? 1;
+      const amount = $('goal-amount');
+      const points = amount.value && amount.validity.valid ? Number(amount.value) * factor : -1;
+      let reached = 0;
+      let total = 0;
+      s.goals.forEach((goal, i) => {
+        total += goal.tokens;
+        if (points >= total) reached++;
+        goals.children[i].dataset.match = points >= total;
+        const summary = goals.children[i].firstChild;
+        summary.querySelector('.menu-points').textContent = goal.tokens + ' pts';
+        summary.querySelector('.menu-tokens').textContent = site ? Math.ceil(total / factor) + ' tokens total' : total + ' total';
+        summary.querySelector('.menu-name').textContent = goal.name || 'Name missing';
+        summary.querySelector('.menu-output').textContent = describeOutputs(goal.action);
+        summary.querySelector('.menu-time').textContent = goal.action ? goal.action.seconds + ' s' : '—';
+      });
+      $('goal-match').textContent = points < 0 ? 'Enter a total' : reached + ' / ' + s.goals.length + (reached ? ' · ' + s.goals[reached - 1].name : '');
+    }
+    $('goal-site').onchange = $('goal-amount').oninput = summarize;
     s.goals.forEach((goal, i) => {
-      const row = document.createElement('div');
-      row.className = 'row';
-      const reward = goal.action;
-      row.innerHTML = [
-        field('Name', `<input type="text" data-k="name" value="${escapeHtml(goal.name ?? '')}" maxlength="60">`, 'wide'),
-        field('Tokens', num('tokens', goal.tokens, 1, 10000000, 1)),
-        field('Reward', `<select data-k="reward"><option value="">No reward</option>${(patterns.length ? patterns : [reward?.pattern].filter(Boolean))
-          .map((p) => `<option ${reward?.pattern === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')}</select>`, 'wide'),
-        reward ? field('Speed %', `<input type="number" data-r="speed" value="${Math.round((reward.speed ?? 0.3) * 100)}" min="0" max="100">`) : '',
-        reward ? field('Seconds', `<input type="number" data-r="seconds" value="${reward.seconds ?? 60}" min="1" max="3600">`) : '',
-        `<button class="remove" type="button">Remove</button>`,
-      ].join('');
-      row.querySelector('[data-k=name]').oninput = (e) => { goal.name = e.target.value; markDirty(); };
-      row.querySelector('[data-k=tokens]').oninput = (e) => { goal.tokens = Number(e.target.value); markDirty(); };
-      row.querySelector('[data-k=reward]').onchange = (e) => {
-        goal.action = e.target.value ? { ...(goal.action ?? { speed: 0.3, depth: 0.6, stroke: 0.5, seconds: 60 }), pattern: e.target.value } : undefined;
-        markDirty(); renderGoals();
+      const card = document.createElement('details');
+      card.open = expand === i;
+      card.innerHTML = `<summary><span class="menu-line">
+        <span><b class="menu-points"></b><small class="menu-tokens"></small></span>
+        <span><b class="menu-name"></b><small class="menu-output"></small></span>
+        <span><b class="menu-time"></b></span></span></summary>
+        <div class="action-body">
+          <div class="menu-tools"><strong>Goal ${i + 1}</strong>
+            <button type="button" class="duplicate">Duplicate</button>
+            <button type="button" class="remove">Remove</button></div>
+          <fieldset><legend>Goal</legend><div class="row">
+            <label class="wide">Name<input type="text" data-k="name" maxlength="60"></label>
+            ${field('Points', num('tokens', goal.tokens, 1, 10000000, 1))}
+            <label>Reward<select data-k="reward"><option value="">None</option><option value="action">Run action</option></select></label>
+          </div></fieldset>
+        </div>`;
+      const body = card.querySelector('.action-body');
+      const name = body.querySelector('[data-k=name]');
+      name.value = goal.name;
+      name.oninput = () => { goal.name = name.value; markDirty(); };
+      body.querySelector('[data-k=tokens]').oninput = e => { goal.tokens = Number(e.target.value); markDirty(); };
+      const reward = body.querySelector('[data-k=reward]');
+      reward.value = goal.action ? 'action' : '';
+      reward.onchange = () => {
+        goal.action = reward.value ? { pattern: patterns[0] ?? 'Simple Stroke', speed: 0.3, depth: 0.6, stroke: 0.5, seconds: 60 } : undefined;
+        markDirty();
+        renderGoals(i);
       };
-      for (const input of row.querySelectorAll('[data-r]')) {
-        input.oninput = () => {
-          goal.action[input.dataset.r] = input.dataset.r === 'speed' ? Number(input.value) / 100 : Number(input.value);
-          markDirty();
-        };
+      const copy = body.querySelector('.duplicate');
+      copy.disabled = s.goals.length >= 20;
+      copy.onclick = () => {
+        const next = structuredClone(goal);
+        next.name = next.name.slice(0, 53) + ' (copy)';
+        s.goals.splice(i + 1, 0, next);
+        markDirty();
+        renderGoals(i + 1);
+      };
+      body.querySelector('.remove').onclick = () => {
+        if (!confirm('Remove “' + goal.name + '”?')) return;
+        s.goals.splice(i, 1);
+        markDirty();
+        renderGoals();
+      };
+      if (goal.action) {
+        const row = actionRow(goal.action, { amounts: false, remove: false, title: false });
+        body.querySelector('.row').append(row.querySelector('[data-k=seconds]').parentElement);
+        deviceFields(body, row, goal.action);
       }
-      row.querySelector('.remove').onclick = () => { s.goals.splice(i, 1); markDirty(); renderGoals(); };
-      $('goals').append(row);
+      card.oninput = card.onchange = summarize;
+      goals.append(card);
     });
-    if (!s.goals.length) $('goals').innerHTML = `<p class="hint">No goals.</p>`;
+    summarize();
+    if (!s.goals.length) goals.innerHTML = '<p class="hint">No goals yet.</p>';
   }
 
   function renderSites(siteNames) {
-    $('sites').innerHTML = '';
+    $('sites').replaceChildren();
     for (const site of siteNames) {
-      s.sites[site] ??= { tokenValue: 1 };
-      slider($('sites'), {
-        id: `site-${site}`, label: site, min: 0.1, max: 3, step: 0.05,
-        get: () => s.sites[site].tokenValue, set: (v) => { s.sites[site].tokenValue = v; },
-        format: (v) => `×${v.toFixed(2)}`,
-      });
+      const row = document.createElement('label');
+      row.className = 'slider';
+      const name = document.createElement('span');
+      name.textContent = site;
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.min = '0.01';
+      input.max = '100';
+      input.step = '0.001';
+      const reference = Object.hasOwn(defaultTokenValues, site) ? defaultTokenValues[site] : 1;
+      input.value = s.sites[site]?.tokenValue ?? reference;
+      const equivalent = document.createElement('output');
+      const updateEquivalent = () => {
+        equivalent.textContent = Object.hasOwn(defaultTokenValues, site) && input.validity.valid && input.value
+          ? `€${(Number(input.value) / 10).toFixed(4)} / token` : '';
+      };
+      input.oninput = () => {
+        updateEquivalent();
+        if (input.validity.valid && input.value) {
+          s.sites[site] = { tokenValue: Number(input.value) };
+          refreshMenu();
+          $('goal-site').onchange();
+          $('site-defaults').disabled = !Object.keys(defaultTokenValues).some((site) => Object.hasOwn(s.sites, site));
+          markDirty();
+        }
+      };
+      input.onblur = () => {
+        input.value = s.sites[site]?.tokenValue ?? reference;
+        updateEquivalent();
+      };
+      updateEquivalent();
+      row.append(name, input, equivalent);
+      $('sites').append(row);
     }
+    $('site-defaults').disabled = !Object.keys(defaultTokenValues).some((site) => Object.hasOwn(s.sites, site));
+    $('site-defaults').onclick = () => {
+      for (const site of Object.keys(defaultTokenValues)) delete s.sites[site];
+      renderSites(siteNames);
+      refreshMenu();
+      $('goal-site').onchange();
+      markDirty();
+    };
+  }
+
+  let toyStatusTimer;
+  function renderToys() {
+    clearTimeout(toyStatusTimer);
+    const t = s.toys;
+    const container = $('toy-settings');
+    $('toy-route').disabled = false;
+    $('toy-route').querySelector(`input[value="${t.route}"]`).checked = true;
+    $('toy-route').onchange = (e) => {
+      t.route = e.target.value;
+      markDirty();
+      renderToys();
+      renderMenu();
+      renderGoals();
+    };
+    $('ossm-settings').hidden = !features.connection || !s.connection || t.route === 'toys';
+    container.hidden = t.route === 'ossm';
+    container.replaceChildren();
+    if (container.hidden) return;
+    container.innerHTML = `
+      <h2>Toy connection</h2>
+      <div id="toy-options">
+        <label>Connect via <select id="toy-provider">
+          <option value="buttplug">Intiface Central / Buttplug.io</option><option value="xtoys">XToys private webhook</option>
+        </select></label>
+        <div id="toy-connection"></div>
+        <label>Maximum toy intensity % <input id="toy-limit" type="number" min="1" max="100" step="1"></label>
+        <p class="hint">Choose a separate toy intensity or follow OSSM speed in Tip menu and Tip goals. Save changes before connecting. Changing the output route stops playback until you start again.</p>
+        <div class="small-buttons" id="toy-controls">
+          ${t.provider === 'buttplug' ? '<button id="toy-connect" type="button">Connect</button><button id="toy-scan" type="button">Find toys</button><select id="toy-output" aria-label="Default toy and output"></select>' : ''}
+          ${t.provider === 'xtoys' ? '<select id="toy-test-target" aria-label="XToys connection to test"></select>' : ''}
+          <button id="toy-test" type="button">Test for 2 seconds</button>
+          <button id="toy-stop" type="button">Stop toy</button>
+        </div>
+        <p id="toy-status" role="status"></p>
+        <p id="toy-feedback" role="status"></p>
+      </div>`;
+    $('toy-provider').value = t.provider;
+    $('toy-provider').onchange = (e) => { t.provider = e.target.value; markDirty(); renderToys(); renderMenu(); renderGoals(); };
+    $('toy-limit').value = Math.round(t.maxIntensity * 100);
+    $('toy-limit').oninput = (e) => { t.maxIntensity = Number(e.target.value) / 100; markDirty(); renderMenu(); renderGoals(); };
+    if (t.provider === 'buttplug') {
+      $('toy-connection').innerHTML = '<p>Start the server in Intiface Central. Power on your toy, then connect OST and choose Find toys.</p><label>Server address <input id="toy-url" type="text" spellcheck="false"></label>';
+      $('toy-url').value = t.url;
+      $('toy-url').oninput = (e) => { t.url = e.target.value; markDirty(); };
+    } else {
+      $('toy-connection').innerHTML = '<label>Private webhook ID <input id="toy-webhook" type="password" autocomplete="off"></label><p class="hint">In XToys, create a private webhook and connect a script to your toy. Set it to handle action <code>ost</code> using <code>intensity</code> (0–100) for at most <code>seconds</code>, then reset to zero. A zero intensity should stop immediately. <a href="https://guide.xtoys.app/tools/webhook.html" target="_blank" rel="noopener">XToys webhook guide</a></p>';
+      $('toy-webhook').value = t.webhook;
+      $('toy-webhook').placeholder = t.webhookSet ? 'Saved • enter a new ID to replace it' : '';
+      $('toy-webhook').oninput = (e) => { t.webhook = e.target.value; markDirty(); };
+      const entries = document.createElement('div');
+      for (const entry of t.webhooks ?? []) {
+        const row = document.createElement('div');
+        row.className = 'small-buttons';
+        row.innerHTML = '<label>Toy name <input type="text" maxlength="80"></label><label>Private webhook ID <input type="password" autocomplete="off"></label><button type="button">Remove</button>';
+        const [name, webhook] = row.querySelectorAll('input');
+        name.value = entry.name;
+        webhook.value = entry.webhook ?? '';
+        if (entry.webhookSet) webhook.placeholder = 'Saved';
+        name.oninput = () => { entry.name = name.value; markDirty(); };
+        webhook.oninput = () => { entry.webhook = webhook.value; markDirty(); };
+        row.querySelector('button').onclick = () => {
+          t.webhooks = t.webhooks.filter(({ id }) => id !== entry.id);
+          markDirty();
+          renderToys();
+        };
+        entries.append(row);
+      }
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.textContent = 'Add XToys connection';
+      add.onclick = () => {
+        (t.webhooks ??= []).push({ id: crypto.randomUUID(), name: '', webhook: '' });
+        markDirty();
+        renderToys();
+      };
+      $('toy-connection').append(entries, add);
+    }
+
+    async function request(action, extra = {}) {
+      if (dirty && action !== 'stop') {
+        $('toy-feedback').textContent = 'Save your settings before connecting or testing.';
+        return;
+      }
+      try {
+        const response = await fetch('/api/toys', {
+          method: 'POST', headers: { 'x-token': token, 'content-type': 'application/json' },
+          body: JSON.stringify({ action, ...extra }),
+        });
+        const result = await response.json();
+        if (!container.contains(feedback)) return;
+        feedback.textContent = result.error || (action === 'test' ? 'Test sent. Check that the toy stops after two seconds.' : '');
+      } catch {
+        if (container.contains(feedback)) feedback.textContent = 'OST did not answer.';
+      }
+    }
+
+    const feedback = $('toy-feedback');
+    const status = $('toy-status');
+    const output = $('toy-output');
+    const testTarget = $('toy-test-target');
+    $('toy-test').onclick = () => request('test', { target: testTarget?.value || undefined });
+    $('toy-stop').onclick = () => request('stop');
+    let scanning = false;
+    if (output) {
+      $('toy-connect').onclick = () => request('connect');
+      $('toy-scan').onclick = () => request(scanning ? 'stop-scan' : 'scan');
+      output.onchange = () => {
+        if (!output.value) return;
+        const [device, channel] = output.value.split(':').map(Number);
+        request('select', { device, output: channel });
+      };
+    }
+
+    let lastStatus;
+    async function refresh() {
+      if (!container.contains(status)) return;
+      if (!$('page-toys').hidden) {
+        try {
+          const response = await fetch('/api/toys', { headers: { 'x-token': token } });
+          const state = await response.json();
+          if (!container.contains(status)) return;
+          const signature = JSON.stringify(state);
+          if (response.ok && signature !== lastStatus) {
+            lastStatus = signature;
+            status.textContent = state.error || (t.provider === 'xtoys'
+              ? (state.ready ? 'Webhook test delivered. Confirm that your toy responded.' : state.webhooks.length ? 'Run the two-second test for each connection with its XToys script open.' : 'Save your private webhook ID.')
+              : state.scanning ? 'Looking for toys…' : state.ready ? (state.selected ? 'Default toy ready' : 'Toys found. Assign outputs in Tip menu or choose a default toy here.')
+                : state.connected ? 'Connected. Select a toy output or start a scan.' : 'Server disconnected');
+            if (testTarget) {
+              const selected = testTarget.value;
+              testTarget.replaceChildren(...state.webhooks.map((entry) => new Option(
+                entry.name + (entry.tested ? ' (tested)' : ''), entry.id,
+              )));
+              if (state.webhooks.some(({ id }) => id === selected)) testTarget.value = selected;
+              $('toy-test').disabled = !state.webhooks.length;
+            }
+            if (output) {
+              output.replaceChildren(new Option('Choose a default toy output', ''), ...state.devices.flatMap((device) =>
+                device.outputs.map((channel) => new Option(`${device.name} · ${channel.ActuatorType} ${channel.Index + 1}`, `${device.index}:${channel.Index}`))));
+              output.value = state.selected ? `${state.selected.index}:${state.selected.Index}` : '';
+              scanning = state.scanning;
+              $('toy-scan').disabled = !state.connected;
+              $('toy-scan').textContent = scanning ? 'Stop scan' : 'Find toys';
+            }
+          }
+        } catch {
+          if (container.contains(status)) status.textContent = 'OST did not answer.';
+        }
+      }
+      if (container.contains(status)) toyStatusTimer = setTimeout(refresh, 1200);
+    }
+    refresh();
   }
 
   function renderOverlay() {
@@ -537,7 +979,16 @@
       <label class="check"><input type="checkbox" data-o="showTips" ${o.showTips ? 'checked' : ''}> Show latest tips</label>
       <label class="check"><input type="checkbox" data-o="showNames" ${o.showNames ? 'checked' : ''}> Show tipper names (otherwise "someone")</label>
       <label class="check"><input type="checkbox" data-o="showStroke" ${o.showStroke ? 'checked' : ''}> Show live stroke bar</label>
-      <label class="check"><input type="checkbox" data-o="showMenu" ${o.showMenu ? 'checked' : ''}> Show tip menu with amounts <span class="hint">(leave off when multistreaming)</span></label>`;
+      <label class="check"><input type="checkbox" data-o="showMenu" ${o.showMenu ? 'checked' : ''}> Show tip menu</label>
+      <label>Amounts <select id="overlay-amounts">
+        <option value="points">OST points</option>
+        <option value="tokens">Tokens for the overlay site</option>
+        <option value="hidden">Hide amounts</option>
+      </select></label>
+      <p class="hint">For tokens, select a site above and copy its OBS URL. A shared overlay hides amounts when no site is selected.</p>`;
+    const amounts = $('overlay-amounts');
+    amounts.value = o.amountMode;
+    amounts.onchange = () => { o.amountMode = amounts.value; markDirty(); };
     for (const input of $('overlay').querySelectorAll('[name=side]')) input.onchange = () => { o.side = input.value; markDirty(); };
     for (const input of $('overlay').querySelectorAll('[data-o]')) input.onchange = () => { o[input.dataset.o] = input.checked; markDirty(); };
     slider($('overlay'), { id: 'scale', label: 'Size', min: 0.5, max: 2.5, step: 0.05, get: () => o.scale, set: (v) => { o.scale = v; }, format: (v) => `${Math.round(v * 100)}%` });
@@ -608,26 +1059,80 @@
     slider($('rc-times'), { id: 'rc-wait', label: 'Waiting for the operator', min: 10, max: 300, step: 5, get: () => r.waitSeconds, set: (v) => { r.waitSeconds = v; }, format: (v) => `${v} s` });
   }
 
+  const SITE_LABELS = { chaturbate: 'Chaturbate', stripchat: 'Stripchat', bongacams: 'BongaCams', cam4: 'CAM4', myfreecams: 'MyFreeCams' };
+  function renderConnection() {
+    const c = s.connection;
+    if (!c) return;
+    const box = $('connection');
+    box.innerHTML = `
+      <label for="cn-url">OSSM address</label>
+      <input id="cn-url" type="text" spellcheck="false" autocomplete="off" placeholder="ws://ossm.local/ws">
+      <p class="hint">For example <code>ws://ossm.local/ws</code> or <code>ws://192.168.1.42/ws</code>.</p>
+      <label for="cn-key">Access key</label>
+      <input id="cn-key" type="password" spellcheck="false" autocomplete="off">
+      <p class="hint">In the M5 remote’s QR link, copy the 43 characters between <code>#key=</code> and <code>&amp;code=</code>.</p>
+      <label class="check"><input id="cn-reverse" type="checkbox"> <span>Reverse depth (the physical depth increases when the firmware position decreases)</span></label>`;
+    $('tip-sources').innerHTML = `
+      <div id="cn-pages"${features.pageTips ? '' : ' hidden'}>
+        <h2 style="margin-top:16px">Tips from the site</h2>
+        <p class="hint">The browser extension reads tips from the chat of your own room, in a tab that is open. Fill in your room name exactly as in the address of your room. Tips in other rooms are never counted.</p>
+        <div id="cn-sites"></div>
+      </div>
+      <h2 style="margin-top:16px">Chaturbate Events API</h2>
+      <p class="hint">More reliable than reading the chat, and it also works without an open Chaturbate tab. Create a token in Chaturbate under <strong>Settings → Events API</strong> and paste the full URL. When it is on, Chaturbate tips are not read from the chat as well.</p>
+      <label class="check"><input id="cn-api" type="checkbox"> <span>Use the Events API</span></label>
+      <input aria-label="Events API URL" id="cn-api-url" type="password" spellcheck="false" autocomplete="off">`;
+    const url = $('cn-url');
+    url.value = c.url;
+    url.oninput = () => { c.url = url.value.trim(); markDirty(); };
+    const key = $('cn-key');
+    key.placeholder = c.keySet ? 'Set · leave empty to keep it' : '43 characters';
+    key.value = c.key ?? '';
+    key.oninput = () => { c.key = key.value.trim(); markDirty(); };
+    $('cn-reverse').checked = c.reverseDepth;
+    $('cn-reverse').onchange = (e) => { c.reverseDepth = e.target.checked; markDirty(); };
+    $('cn-api').checked = c.chaturbateApi.enabled;
+    $('cn-api').onchange = (e) => { c.chaturbateApi.enabled = e.target.checked; markDirty(); };
+    const apiUrl = $('cn-api-url');
+    apiUrl.placeholder = c.chaturbateApi.urlSet ? 'Set · leave empty to keep it' : 'https://eventsapi.chaturbate.com/events/…';
+    apiUrl.value = c.chaturbateApi.url ?? '';
+    apiUrl.oninput = () => { c.chaturbateApi.url = apiUrl.value.trim(); markDirty(); };
+    const sites = $('cn-sites');
+    for (const [site, page] of Object.entries(c.pages ?? {})) {
+      const row = document.createElement('div');
+      row.className = 'site-row';
+      row.innerHTML = `<label class="check"><input type="checkbox"> <span>${escapeHtml(SITE_LABELS[site] ?? site)}</span></label>
+        <input type="text" spellcheck="false" autocomplete="off" placeholder="Your room name" aria-label="${escapeHtml(SITE_LABELS[site] ?? site)}: room name">`;
+      const [check, room] = row.querySelectorAll('input');
+      check.checked = page.enabled;
+      room.value = page.room;
+      check.onchange = () => { page.enabled = check.checked; markDirty(); };
+      room.oninput = () => { page.room = room.value.trim(); markDirty(); };
+      sites.append(row);
+    }
+  }
+
   let siteNames = [];
+  let features = {};
   function renderPages() {
-    renderLimits(); renderBehavior(); renderMenu(); renderRemote(); renderGoals(); renderSites(siteNames); renderOverlay();
+    renderLimits(); renderBehavior(); renderMenu(); renderRemote(); renderGoals(); renderSites(siteNames); renderToys(); renderOverlay(); renderConnection();
   }
   function renderAll() {
     renderPages();
     $('errors').innerHTML = '';
   }
-  $('add-item').onclick = () => {
-    const last = s.tipMenu.at(-1);
-    const min = last ? (last.max ?? last.min) + 1 : 10;
-    s.tipMenu.push({ name: 'New action', min, max: min + 24, pattern: patterns[0] ?? 'Simple Stroke', speed: 0.3, depth: 0.6, stroke: 0.5, sensation: 0, seconds: 30, mode: 'queue' });
-    markDirty(); renderMenu(s.tipMenu.length - 1);
-    $('menu').lastElementChild.querySelector('[data-k=name]').select();
-  };
-  $('add-goal').onclick = () => { s.goals.push({ name: `Goal ${s.goals.length + 1}`, tokens: 500 }); markDirty(); renderGoals(); };
+  $('add-goal').onclick = () => { s.goals.push({ name: `Goal ${s.goals.length + 1}`, tokens: 500 }); markDirty(); renderGoals(s.goals.length - 1); };
   $('reset').onclick = () => {
     if (!confirm('Discard all unsaved changes in all categories?')) return;
     s = clone(saved); dirty = false; renderAll(); status('Changes undone'); };
   $('save').onclick = async () => {
+    const issue = validateMenu();
+    if (issue) {
+      $('errors').textContent = issue;
+      showError(issue);
+      status('Check the highlighted amounts', 'err');
+      return;
+    }
     saving = true;
     const submitted = JSON.stringify(s);
     status('Saving…');
@@ -635,7 +1140,13 @@
       const result = await api('POST', s);
       if (result.errors?.length) {
         $('errors').innerHTML = result.errors.map((e) => `<li>${escapeHtml(e)}</li>`).join('');
-        showError(result.errors[0]);
+        const first = result.errors[0];
+        showError(first);
+        // An invalid draft can belong to a device switched off before saving.
+        if (/^Connection: the (OSSM address|access key)/i.test(first)) {
+          $('ossm-settings').hidden = false;
+          $(first.includes('address') ? 'cn-url' : 'cn-key').focus();
+        }
         status('Check the messages below', 'err');
         return;
       }
@@ -662,12 +1173,23 @@
   api('GET').then((result) => {
     if (!result.settings) throw new Error(result.error ?? 'Loading failed');
     patterns = result.patterns ?? [];
+    defaultTokenValues = result.defaultTokenValues ?? {};
+    setOverlaySites(Object.keys(defaultTokenValues));
+    for (const [site, factor] of Object.entries(defaultTokenValues)) {
+      const option = new Option((SITE_LABELS[site] ?? site) + ' tokens', site);
+      option.dataset.factor = factor;
+      $('menu-site').append(option);
+      $('goal-site').append(option.cloneNode(true));
+    }
     patternDetails = new Map((result.patternDetails ?? []).map((detail) => [detail.name, detail]));
     siteNames = [...new Set([...(result.sites ?? []), ...Object.keys(result.settings.sites ?? {})])];
+    features = result.features ?? {};
+    $('menu-sort').disabled = false;
+    if (features.viewerLinks === false) showError.hide('links');
     saved = clone(result.settings);
     s = clone(result.settings);
     renderAll();
-    status(patterns.length ? 'All saved' : 'Machine not connected: pattern names cannot be chosen');
+    status('All saved');
   }).catch((error) => status(error.message, 'err'));
 </script>
 </body>

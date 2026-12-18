@@ -5,7 +5,7 @@
 // controlling client is quiet for 2 s or disconnects, so a hung or crashed app
 // can never leave the machine running.
 
-import { EventEmitter } from 'node:events';
+import { EventEmitter } from '../lib/emitter.js';
 import { decodeKey, startSession } from './secure.js';
 import { formatMessage } from '../../public/messages.js';
 
@@ -54,6 +54,15 @@ export class OssmLink extends EventEmitter {
     this.closed = true;
     clearTimeout(this.reconnectTimer);
     this.teardown();
+  }
+
+  /** Connect to another address or with another access key (the engine holds on the disconnect). */
+  reconfigure({ url, key }) {
+    this.stop();
+    this.url = url;
+    this.key = decodeKey(key);
+    this.reconnectDelay = RECONNECT_MIN_MS;
+    this.start();
   }
 
   /** Change the control code (it is new at every machine start) and re-authenticate. */
@@ -232,6 +241,10 @@ export class OssmLink extends EventEmitter {
         // The answer to changeCode
         this.pendingCode?.(message);
         break;
+      case 'torque':
+      case 'tracking':
+        if (!message.ok) this.emit('log', 'warn', 'The OSSM refused a Torque setting');
+        break;
       case 'error':
         this.emit('log', 'warn', formatMessage('machine: {message}', { message: message.message }));
         break;
@@ -280,6 +293,11 @@ export class OssmLink extends EventEmitter {
   resume() { return this.info.inControl && this.send({ type: 'resume' }); }
   stopMachine() { return this.info.inControl && this.send({ type: 'stop' }); }
   set(values) { return this.info.inControl && this.send({ type: 'set', ...values }); }
+  canSetTorque() { return typeof this.info.state?.tracking?.on === 'boolean'; }
+  setTorque(on) { return this.canSetTorque() && this.info.inControl && this.send({ type: 'torque', on }); }
+  setTorqueOutput(output) {
+    return this.canSetTorque() && this.info.inControl && this.send({ type: 'tracking', output });
+  }
   /** Manual control: move to a position (0..1 of the range) and hold it. */
   move(position) { return this.canMove() && this.info.inControl && this.send({ type: 'move', position }); }
   /** Whether the firmware has manual control (the 'move' command). */

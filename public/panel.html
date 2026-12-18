@@ -51,6 +51,34 @@
   #control-list button.go { border-color: var(--ok); color: var(--ok); }
   #control-list button.no { border-color: var(--bad); color: var(--bad); }
   #control-list code { font: 12px ui-monospace, monospace; word-break: break-all; background: var(--bg); padding: 4px 6px; border-radius: 6px; flex-basis: 100%; }
+  #panel-torque { margin-top:12px; }
+  #torque-form select { max-width:100%; color:var(--text); background:var(--bg); font:inherit; border:1px solid var(--line); border-radius:8px; padding:7px; }
+  #torque-force { width:5em; }
+  #toy-card { overflow-wrap: anywhere; }
+  #toy-card[data-blocked=true] { border-left: 6px solid var(--warn); }
+  #toy-card [hidden] { display: none; }
+  #toy-card .small-buttons { margin-top: 10px; align-items: center; }
+  #toy-list li { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: space-between; }
+  #toy-list strong { color: var(--ok); }
+  #toy-notice { margin-top: 8px; }
+  #toy-card a { color: var(--accent); }
+  .feed-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .feed-head a { color: var(--accent); font-size: 14px; }
+  #sources li { display: grid; grid-template-columns: 12px minmax(7em, auto) 1fr auto; gap: 4px 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); }
+  #sources li:first-child { border-top: 0; }
+  #sources .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); align-self: center; }
+  #sources .dot.ok { background: var(--ok); } #sources .dot.warn { background: var(--warn); } #sources .dot.bad { background: var(--bad); }
+  #sources .count { color: var(--muted); font-size: 14px; text-align: right; }
+  #tips { max-height: 340px; overflow: auto; gap: 0; }
+  #tips li { display: grid; grid-template-columns: 4.6em 1fr auto; gap: 2px 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+  #tips li:first-child { border-top: 0; }
+  #tips .time { color: var(--muted); font: 13px/1.6 ui-monospace, monospace; }
+  #tips .amount { font-weight: 700; white-space: nowrap; }
+  #tips .what { grid-column: 2 / -1; font-size: 14px; color: var(--muted); }
+  #tips .what .ran { color: var(--ok); } #tips .what .held { color: var(--warn); }
+  #tips li.fresh { animation: fresh 2.5s ease-out; }
+  @keyframes fresh { from { background: color-mix(in srgb, var(--accent) 22%, transparent); } to { background: transparent; } }
+  @media (max-width: 520px) { #sources li { grid-template-columns: 12px 1fr auto; } #sources .detail { grid-column: 2 / -1; } }
 </style>
 <link rel="stylesheet" href="studio.css">
 <script type="module" src="studio.js"></script>
@@ -76,15 +104,30 @@
     <button id="btn-resume">START</button>
   </div>
 
+  <section class="card" id="toy-card" hidden>
+    <h2 id="toy-title">Toys</h2>
+    <ul id="toy-list"></ul>
+    <div id="toy-notice" role="alert"></div>
+    <div class="small-buttons">
+      <button id="toy-skip" hidden>Continue without missing toys</button>
+      <button id="toy-wait" hidden>Wait for reconnect</button>
+      <button id="toy-retry" hidden>Reconnect</button>
+      <button id="toy-restore" hidden>Restore skipped toys</button>
+      <a id="toy-settings-link">Manage toys</a>
+    </div>
+    <div id="toy-result" role="status"></div>
+  </section>
+
   <section class="card" id="sharing">
     <div class="heading">
       <div><h2>Viewer links</h2><p id="share-state" role="status">Fetching status…</p></div>
       <div class="small-buttons"><button id="share-toggle" disabled>Start test tunnel</button></div>
     </div>
     <details><summary>How do I share a private link without router settings?</summary>
+      <p>In the extension, start OST Overlay.command (or npm run overlay) first. In Tip menu, choose Control by tipper for the OSSM or the default toy.</p>
       <p>Install <a href="https://developers.cloudflare.com/tunnel/downloads/" target="_blank" rel="noreferrer">cloudflared</a> once. On a Mac with Homebrew, use <code>brew install cloudflared</code>.</p>
       <p>Start the free test tunnel and wait for the temporary address. Only the viewer server becomes public. Cloudflare handles the connection. Availability is not guaranteed.</p>
-      <p>Use an action of the type “Control by tipper”. In the default menu, 300 tokens give three minutes of control. Approve the tip here and send the copied link privately to the viewer. The first device that opens the link gets access.</p>
+      <p>Use an action of the type “Control by tipper”. Set the amount and the duration in Tip menu. Approve the tip here and send the copied link privately to the viewer. The first device that opens the link gets access.</p>
     </details>
     <div id="controls-card" hidden>
       <p>Share every link privately. Only open it yourself for a test.</p>
@@ -95,7 +138,7 @@
 
   <div class="grid">
     <div class="card">
-      <h2>Machine</h2>
+      <h2>OSSM</h2>
       <dl>
         <dt>Connection</dt><dd id="m-conn">–</dd>
         <dt>In control</dt><dd id="m-control">–</dd>
@@ -104,6 +147,19 @@
         <dt>Calibration</dt><dd id="m-homing">–</dd>
         <dt>Speed / depth / stroke</dt><dd id="m-values">–</dd>
       </dl>
+      <details id="panel-torque">
+        <summary>Torque · <span id="torque-state">Checking…</span></summary>
+        <p class="muted">Pause to override all tip and goal settings for this session. Applies on the next OSSM action.</p>
+        <form id="torque-form" class="small-buttons">
+          <select aria-label="Torque override" id="torque-mode">
+            <option value="inherit">Use tip and global settings</option>
+            <option value="on">Always on</option><option value="off">Always off</option>
+          </select>
+          <label id="torque-level" hidden>Force % <input type="number" id="torque-force" min="5" max="100" required></label>
+          <button id="torque-apply">Apply</button>
+        </form>
+        <p id="torque-feedback" role="status"></p>
+      </details>
       <form id="code-form" style="margin-top:10px;display:flex;gap:8px">
         <input id="code" inputmode="numeric" maxlength="6" placeholder="Control code" autocomplete="off">
         <button>Set code</button>
@@ -128,8 +184,6 @@
       <div id="goal" class="muted">No goal set</div>
       <div class="bar"><div id="goal-bar"></div></div>
       <div class="small-buttons" style="margin-top:10px"><button id="btn-reset-goals">Reset goals</button></div>
-      <h2 style="margin-top:14px">Latest tips</h2>
-      <ul id="tips"><li class="muted">No tips yet</li></ul>
     </div>
 
     <div class="card">
@@ -142,6 +196,16 @@
       </form>
     </div>
   </div>
+
+  <section class="card" id="feed-card">
+    <div class="feed-head">
+      <h2>Sites</h2>
+      <a id="sites-settings-link" href="settings.html">Set up sites</a>
+    </div>
+    <ul id="sources"><li class="muted">Loading…</li></ul>
+    <h2 style="margin-top:14px">Incoming tips</h2>
+    <ul id="tips"><li class="muted">No tips yet</li></ul>
+  </section>
 
   <section class="card">
     <h2>OBS overlay</h2>
@@ -180,6 +244,57 @@
     $('tips').innerHTML = `<li class="muted">No tips yet</li>`;
   }
   showEmpty();
+  $('sites-settings-link').href = `settings.html?section=sites#token=${encodeURIComponent(token)}`;
+
+  // ---- Sites and incoming tips ----
+  const SITE_NAMES = { chaturbate: 'Chaturbate', stripchat: 'Stripchat', bongacams: 'BongaCams', cam4: 'CAM4', myfreecams: 'MyFreeCams', test: 'Test' };
+  const siteName = (site) => SITE_NAMES[site] ?? site;
+  const SOURCE_STATES = {
+    connected: ['ok', 'Events API connected'],
+    connecting: ['warn', 'Events API connecting…'],
+    error: ['bad', 'Events API not reachable'],
+    reading: ['ok', 'Reading the chat of {room}'],
+    'no-chat': ['warn', 'Room {room} is open, but the chat was not found'],
+    'no-tab': ['bad', 'No open tab shows room {room}. Open it in this browser'],
+    'wrong-room': ['warn', 'A tab is open on {seen}, not on room {room}. Check the room name under Set up sites'],
+  };
+  const clock = (at) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  function renderSources(list) {
+    const html = list.length ? list.map((src) => {
+      const [kind, text] = SOURCE_STATES[src.state] ?? ['', src.state];
+      const detail = formatMessage(text, { room: src.room, seen: src.seenRoom || src.seenPath || 'another page' });
+      const error = src.state === 'error' && src.error ? ` (${src.error})` : '';
+      const count = src.tips ? formatMessage(src.tips === 1 ? '1 tip · {tokens} tokens · last {time}' : '{tips} tips · {tokens} tokens · last {time}', { tips: src.tips, tokens: src.tokens, time: src.lastAt ? clock(src.lastAt) : '–' }) : 'no tips yet';
+      return `<li><span class="dot ${kind}" aria-hidden="true"></span><strong>${escapeHtml(siteName(src.site))}</strong>`
+        + `<span class="detail">${escapeHtml(detail + error)}</span><span class="count">${escapeHtml(count)}</span></li>`;
+    }).join('') : '<li class="muted">No site switched on: only test tips. Switch on your sites under Settings → Sites.</li>';
+    if ($('sources').dataset.html !== html) {
+      $('sources').dataset.html = html;
+      $('sources').innerHTML = html;
+    }
+  }
+  const VIA = { api: 'Events API', page: 'chat', test: 'test tip' };
+  let newestTip = null;
+  function renderTips(tips) {
+    const html = tips.length ? tips.map((tip) => {
+      const action = tip.status === 'queued' && tip.item ? `<span class="ran">→ ${escapeHtml(tip.item)}</span>`
+        : tip.status === 'paused' ? `<span class="held">${escapeHtml(tip.item)}</span>`
+        : tip.item ? `→ ${escapeHtml(tip.item)}` : 'no tip menu action · counts towards the goal';
+      const points = Math.round(tip.points) !== tip.tokens ? ` <span class="muted">(${Math.round(tip.points)} pts)</span>` : '';
+      const note = tip.message ? ` · “${escapeHtml(tip.message)}”` : '';
+      return `<li data-id="${tip.id}"><span class="time">${clock(tip.at)}</span><span>${escapeHtml(tip.user)} · ${escapeHtml(siteName(tip.site))}`
+        + `${tip.via ? ` <span class="muted">via ${escapeHtml(VIA[tip.via] ?? tip.via)}</span>` : ''}</span>`
+        + `<span class="amount">${tip.tokens} tokens${points}</span><span class="what">${action}${note}</span></li>`;
+    }).join('') : '<li class="muted">No tips yet</li>';
+    if ($('tips').dataset.html === html) return;
+    $('tips').dataset.html = html;
+    $('tips').innerHTML = html;
+    // Highlight what came in since the last update
+    if (newestTip !== null) {
+      for (const li of $('tips').querySelectorAll('li[data-id]')) if (Number(li.dataset.id) > newestTip) li.classList.add('fresh');
+    }
+    newestTip = tips[0]?.id ?? newestTip ?? 0;
+  }
 
   let last = null;
 
@@ -200,23 +315,28 @@
   const startDialog = $('start-dialog');
   let confirmedAction;
   const action = (name, body) => post(name, body).catch((e) => addLog('error', e.message));
-  const needsHoming = (s) => s && (s.machine.homing !== 'homed' || s.machine.motor === 'disabled' || s.machine.engine === 'idle');
+  const canStart = (s) => {
+    if (s?.toys?.route === 'toys') return s.toys.ready;
+    return s?.machine.inControl && (s.toys?.route !== 'both' || s.toys.ready);
+  };
+  const needsHoming = (s) => s && s.toys?.route !== 'toys' && (s.machine.homing !== 'homed' || s.machine.motor === 'disabled' || s.machine.engine === 'idle');
 
   $('btn-pause').onclick = () => action('pause');
   $('btn-stop').onclick = () => action('stop');
   $('btn-resume').onclick = () => {
     const home = needsHoming(last);
-    confirmedAction = home ? 'start' : 'resume';
-    $('start-dialog-title').textContent = home ? 'Home OSSM' : 'Resume OSSM';
-    $('start-dialog-message').textContent = home
+    const toyOnly = last?.toys?.route === 'toys';
+    confirmedAction = home || toyOnly ? 'start' : 'resume';
+    $('start-dialog-title').textContent = toyOnly ? 'Start toy control' : home ? 'Home OSSM' : 'Resume OSSM';
+    $('start-dialog-message').textContent = toyOnly ? 'Tips can activate the selected toy. Start now?' : home
       ? 'The OSSM will home and moves while doing so. After that the queue can start. Continue?'
       : 'Resume the machine? Tips can move the machine after that.';
-    $('start-dialog-confirm').textContent = home ? 'Home' : 'Resume';
+    $('start-dialog-confirm').textContent = toyOnly ? 'Start' : home ? 'Home' : 'Resume';
     startDialog.returnValue = '';
     startDialog.showModal();
   };
   startDialog.onclose = () => {
-    if (startDialog.returnValue !== 'confirm' || !last?.hold || !last.machine.inControl) return;
+    if (startDialog.returnValue !== 'confirm' || !last?.hold || !canStart(last)) return;
     if (confirmedAction === 'resume' && needsHoming(last)) {
       addLog('warn', 'The OSSM must home first. Press START again.');
       return;
@@ -239,19 +359,118 @@
   const ENGINE = { idle: 'idle', playing: 'active', ready: 'ready', paused: 'paused', homing: 'calibrating', manual: 'mouse control' };
   const HOMING = { not_homed: 'still needed', homed: 'done', homing: 'in progress', failed: 'failed' };
 
+  // Device names stay in the authenticated control room, outside overlay snapshots.
+  $('toy-settings-link').href = `settings.html?section=toys#token=${encodeURIComponent(token)}`;
+  let waiting = false;
+  let toyState;
+  function showToys(t) {
+    toyState = t;
+    const r = t.recovery;
+    const blocked = Boolean(r?.blocked);
+    const skipped = r?.skipServer || r?.skipped.length;
+    $('toy-card').dataset.blocked = blocked;
+    $('toy-title').textContent = r ? 'Intiface / Buttplug · ' + (t.connected ? 'Connected' : 'Offline') : 'XToys · Webhooks';
+    const rows = [];
+    function row(name, state, active) {
+      const item = document.createElement('li');
+      const value = document.createElement(active ? 'strong' : 'span');
+      value.textContent = state;
+      item.append(document.createTextNode(name), value);
+      rows.push(item);
+    }
+    for (const device of t.devices) {
+      const levels = t.active.filter(a => a.index === device.index).map(a => Math.round(a.level * 100) + '%');
+      const excluded = r?.skipServer || device.outputs.every(o => o.skipped);
+      row(device.name + (t.selected?.index === device.index ? ' · Default' : ''),
+        levels.length ? 'Active · ' + levels.join(' / ') : excluded ? 'Skipped' : 'Connected', levels.length);
+    }
+    if (!r) for (const hook of t.webhooks) row(hook.name, hook.tested ? 'Test delivered' : 'Untested');
+    $('toy-list').replaceChildren(...rows);
+    if (!blocked) waiting = false;
+    const notes = [];
+    if (blocked) {
+      notes.push(t.error || (r.missing.length ? 'Unavailable · ' + r.missing.join(', ') : 'No toy connected.'));
+      if (r.needsDefault) notes.push('Select the default output again in Manage toys.');
+      notes.push(waiting ? 'Waiting. Resume manually once ready.' : 'Playback is paused. Your queue is kept.');
+      if (r.canSkip) notes.push(r.offline ? 'You can continue with the OSSM alone.' : 'You can continue with the remaining devices.');
+      else notes.push('Connect a toy before starting.');
+    }
+    if (skipped) notes.push((r.skipServer ? 'All Intiface toys skipped' : 'Skipped · ' + r.skipped.join(', ')) + '. Pause to restore them.');
+    if (t.provider === 'xtoys' && t.error) notes.push(t.error);
+    const notice = notes.join(' ');
+    if ($('toy-notice').textContent !== notice) $('toy-notice').textContent = notice;
+    $('toy-wait').hidden = !blocked || waiting;
+    $('toy-skip').hidden = !r?.canSkip;
+    $('toy-retry').hidden = !blocked || t.scanning;
+    $('toy-retry').textContent = t.connected ? 'Find toys' : 'Reconnect';
+    $('toy-restore').hidden = !skipped || !last?.hold;
+  }
+  $('toy-wait').onclick = () => { waiting = true; showToys(toyState); };
+  async function toyCommand(command) {
+    $('toy-result').textContent = '';
+    try {
+      const state = await post('toys', { action: command });
+      showToys(state);
+      if (command === 'skip-missing') $('toy-result').textContent = 'Press START or RESUME to continue.';
+    } catch (error) { $('toy-result').textContent = error.message; }
+  }
+  $('toy-retry').onclick = () => toyCommand(toyState.connected ? 'scan' : 'connect');
+  $('toy-restore').onclick = () => toyCommand('restore');
+  $('toy-skip').onclick = () => toyCommand('skip-missing');
+  async function pollToys() {
+    try {
+      if (!$('toy-card').hidden) {
+        const response = await fetch('/api/toys', { headers: { 'x-token': token } });
+        if (!response.ok) throw new Error();
+        showToys(await response.json());
+      }
+    } catch { $('toy-title').textContent = 'Toy status unavailable'; $('toy-list').replaceChildren(); }
+    setTimeout(pollToys, 900);
+  }
+  pollToys();
+
+  let torqueKey;
+  $('torque-mode').onchange = () => { $('torque-level').hidden = $('torque-mode').value !== 'on'; };
+  $('torque-form').onsubmit = async event => {
+    event.preventDefault();
+    try {
+      await post('torque', { mode: $('torque-mode').value, output: Number($('torque-force').value) });
+      $('torque-feedback').textContent = 'Session preference saved.';
+    } catch (error) { $('torque-feedback').textContent = error.message; }
+  };
   function render(s) {
+    const torque = s.torque;
+    $('panel-torque').hidden = !torque || s.toys?.route === 'toys';
+    if (torque) {
+      const key = JSON.stringify([torque.override, torque.defaultOutput]);
+      if (torqueKey !== key) {
+        torqueKey = key;
+        $('torque-mode').value = torque.override?.torqueMode ?? 'inherit';
+        $('torque-force').value = torque.override?.torqueOutput ?? torque.defaultOutput;
+        $('torque-mode').onchange();
+      }
+      $('torque-apply').disabled = !s.hold;
+      $('torque-state').textContent = (!torque.tracking ? 'Unavailable' : torque.tracking.on ? torque.tracking.output + '%' : 'Off')
+        + (torque.override ? ' · Session override' : '');
+    }
+    $('toy-card').hidden = !s.toys || s.toys.route === 'ossm';
+    if (!s.hold) $('toy-result').textContent = '';
+    if (!last) window.dispatchEvent(new Event('ost-ready'));
     last = s;
     const m = s.machine;
-    setConn(m.connected ? (m.inControl ? 'Control connected' : 'Connected, view only') : 'Machine offline');
+    const toyOnly = s.toys?.route === 'toys';
+    setConn(toyOnly ? (s.toys.ready ? 'Toy output ready' : 'Set up the toy in Settings') : m.connected ? (m.inControl ? 'Control connected' : 'Connected, view only') : 'Machine offline');
     $('hold').classList.toggle('none', !s.hold);
     $('hold-text').textContent = s.startupHoming ? 'OSSM is homing'
       : s.hold ? `${s.hold.text}` : 'Active: tips control the machine';
-    $('hold-help').textContent = s.startupHoming ? 'The queue waits until the OSSM is ready.'
+    $('hold-help').textContent = s.hold && s.toys?.route !== 'ossm' && s.toys && !s.toys.ready
+      ? 'Connect and test your toy under Settings → OSSM & Toys.' : s.startupHoming ? 'The queue waits until the OSSM is ready.'
       : s.hold ? (HELP[s.hold.reason] ?? '') : 'PAUSE (space) or STOP (Esc) always works.';
-    $('btn-resume').disabled = !s.hold || !m.inControl || Boolean(s.depthPreview) || s.startupHoming;
-    $('btn-resume').textContent = s.startupHoming ? 'Homing…' : needsHoming(s) ? 'START' : 'RESUME';
+    $('btn-resume').disabled = !s.hold || !canStart(s) || Boolean(s.depthPreview) || s.startupHoming;
+    $('btn-resume').textContent = s.startupHoming ? 'Homing…' : (toyOnly || needsHoming(s)) ? 'START' : 'RESUME';
 
     $('m-conn').textContent = m.connected ? 'connected' : 'offline';
+    renderSources(s.sources ?? []);
     $('m-control').textContent = m.inControl ? 'yes' : (m.authError ? formatMessage('no ({reason})', { reason: m.authError }) : 'no');
     $('m-engine').textContent = ENGINE[m.engine] ?? m.engine ?? '–';
     $('m-pattern').textContent = m.pattern ?? '–';
@@ -272,9 +491,7 @@
       $('goal').textContent = 'No goal set';
       $('goal-bar').style.width = '0';
     }
-    $('tips').innerHTML = s.recentTips.length
-      ? s.recentTips.slice(0, 6).map((tip) => `<li>${escapeHtml(tip.user)} <strong>${tip.tokens}</strong> <span class="muted">${escapeHtml(tip.site)}${tip.item ? ` → ${escapeHtml(tip.item)}` : ''}</span></li>`).join('')
-      : `<li class="muted">No tips yet</li>`;
+    renderTips(s.recentTips ?? []);
 
     const buttons = s.tipMenu.map((i) => `<button data-tokens="${i.min}">${escapeHtml(i.name)} (${i.min})</button>`).join('');
     if ($('test-tips').dataset.html !== buttons) {

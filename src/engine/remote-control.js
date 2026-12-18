@@ -12,7 +12,7 @@
 //   active   (its turn and the viewer is connected)
 //   done | refused | revoked | expired (link not opened in time) | missed (viewer not there when it was their turn)
 
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, sameText, toBase64Url } from '../lib/bytes.js';
 import { describePatterns } from './pattern-previews.js';
 import { formatMessage } from '../../public/messages.js';
 
@@ -46,7 +46,7 @@ const MAX_INPUTS_PER_SECOND = 10;
 const MAX_DRAG_MOVES_PER_SECOND = 30;
 const DRAG_LEASE_MS = 850;
 
-const token = (bytes) => randomBytes(bytes).toString('base64url');
+const token = (bytes) => toBase64Url(randomBytes(bytes));
 
 export class RemoteControl {
   constructor(engine) {
@@ -66,6 +66,8 @@ export class RemoteControl {
       id: token(6),
       token: token(18), // the link (144 bits)
       secret: null, // the device that opened the link first
+      toyControl: item.toyControl === true,
+      torqueMode: item.torqueMode, torqueOutput: item.torqueOutput,
       user: from.user,
       site: from.site,
       name: item.name,
@@ -77,7 +79,7 @@ export class RemoteControl {
       lastSeen: 0,
       connections: 0,
       waitedMs: 0,
-      input: { pattern: null, speed: this.settings.speed, depth: this.settings.depth, stroke: this.settings.stroke },
+      input: { pattern: null, speed: item.toyControl ? 0 : this.settings.speed, depth: this.settings.depth, stroke: this.settings.stroke },
       manualMode: false,
       drag: null,
       inputTimes: [],
@@ -133,7 +135,9 @@ export class RemoteControl {
   }
 
   link(grant) {
-    return `${(this.tunnelUrl || this.settings.publicUrl).replace(/\/+$/, '')}/c/${grant.token}`;
+    const base = this.settings.publicUrl === DEFAULT_REMOTE.publicUrl && this.helperPort
+      ? `http://127.0.0.1:${this.helperPort}` : this.settings.publicUrl;
+    return `${(this.tunnelUrl || base).replace(/\/+$/, '')}/c/${grant.token}`;
   }
 
   // ---- Called by the engine ------------------------------------------------
@@ -232,10 +236,9 @@ export class RemoteControl {
   // ---- Called by the public control server -----------------------------------
 
   byToken(tokenValue) {
-    const given = Buffer.from(String(tokenValue ?? ''));
+    const given = String(tokenValue ?? '');
     for (const grant of this.grants.values()) {
-      const expected = Buffer.from(grant.token);
-      if (given.length === expected.length && timingSafeEqual(given, expected)) return grant;
+      if (sameText(given, grant.token)) return grant;
     }
     return null;
   }
@@ -243,9 +246,7 @@ export class RemoteControl {
   /** Whether `secret` is the device that holds this grant. */
   owns(grant, secret) {
     if (!grant.secret || typeof secret !== 'string') return false;
-    const a = Buffer.from(secret);
-    const b = Buffer.from(grant.secret);
-    return a.length === b.length && timingSafeEqual(a, b);
+    return sameText(secret, grant.secret);
   }
 
   /**
@@ -268,7 +269,10 @@ export class RemoteControl {
   /** A viewer page connected (true) or went away (false). */
   presence(grant, here) {
     grant.connections = Math.max(0, grant.connections + (here ? 1 : -1));
-    if (!this.connected(grant)) this.endDrag(grant);
+    if (!this.connected(grant)) {
+      this.endDrag(grant);
+      if (grant.toyControl) grant.input.speed = 0;
+    }
     grant.lastSeen = this.engine.now();
     this.engine.emit('change');
   }
@@ -277,6 +281,7 @@ export class RemoteControl {
   input(grant, data) {
     if (!['ready', 'active'].includes(grant.status)) return "You don't have control (yet)";
     const current = this.engine.current?.grant === grant;
+    if (grant.toyControl && (data?.drag || data?.pattern || data?.mode)) return 'Only toy intensity is available';
     const drag = data?.drag;
     if (drag?.action === 'stop') {
       if (grant.drag?.id === drag.id) this.endDrag(grant);
@@ -310,7 +315,7 @@ export class RemoteControl {
       grant.input.pattern = data.pattern;
     }
     {
-      const keys = this.settings.allow === 'patterns-sliders' ? ['speed', 'depth', 'stroke'] : ['speed'];
+      const keys = !grant.toyControl && this.settings.allow === 'patterns-sliders' ? ['speed', 'depth', 'stroke'] : ['speed'];
       for (const key of keys) {
         const v = Number(data?.[key]);
         if (Number.isFinite(v)) grant.input[key] = Math.min(1, Math.max(0, v));
@@ -362,8 +367,9 @@ export class RemoteControl {
     let state = grant.status;
     if (grant.status === 'ready' && !current) state = 'waiting';
     if (current && engine.hold) state = 'paused';
-    const patterns = this.allowedPatterns();
+    const patterns = grant.toyControl ? [] : this.allowedPatterns();
     const max = this.maxValues();
+    if (grant.toyControl) max.speed = Math.min(max.speed, engine.toyLimit);
     return {
       state, // waiting | active | paused | ready | done | revoked | expired | missed
       name: grant.name,
@@ -372,13 +378,14 @@ export class RemoteControl {
       remaining: action ? Math.max(0, Math.ceil(action.remainingMs / 1000)) : grant.seconds,
       ahead: position >= 0 ? position + (engine.current ? 1 : 0) : 0,
       waitLeft: current && !this.connected(grant) ? Math.max(0, Math.ceil((s.waitSeconds * 1000 - grant.waitedMs) / 1000)) : null,
-      allow: s.allow,
+      toyControl: grant.toyControl,
+      allow: grant.toyControl ? 'toy' : s.allow,
       patterns,
       patternDetails: describePatterns(engine.machine.info.hello?.patterns)
         .filter((p) => patterns.includes(p.name)),
       input: grant.input,
       max,
-      manual: this.manualAvailable() ? { ...this.manualRange(), selected: grant.manualMode } : null,
+      manual: !grant.toyControl && this.manualAvailable() ? { ...this.manualRange(), selected: grant.manualMode } : null,
       // Mouse control always follows at the highest allowed speed
       speed: grant.manualMode && this.manualAvailable() ? max.speed : this.speedFor(grant, max.speed),
     };

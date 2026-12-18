@@ -1,5 +1,6 @@
 const groups = [
-  ['Machine', [
+  ['Devices', [
+    ['toys', 'OSSM & Toys', 'M9 3v5m6-5v5M7 8h10v4a5 5 0 0 1-10 0zM12 17v4'],
     ['comfort', 'Comfort limits', 'M12 3 4 6v5q0 6 8 10 8-4 8-10V6Z M9 12l2 2 4-5'],
     ['behavior', 'Behavior & queue', 'M4 6h5m4 0h7M4 12h10m4 0h2M4 18h2m4 0h10 M9 4v4h4V4zM14 10v4h4v-4zM6 16v4h4v-4z'],
   ]],
@@ -12,7 +13,7 @@ const groups = [
     ['sites', 'Sites', 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18'],
     ['overlay', 'OBS overlay', 'M3 4h18v13H3zM12 17v3m-4 0h8'],
   ]],
-  ['General', [
+  ['OSSM maintenance', [
     ['code', 'Control code', 'M8 11V7a4 4 0 0 1 8 0v4M5 11h14v10H5zM12 15v2'],
     ['firmware', 'OSSM firmware', 'M7 7h10v10H7zM10 10h4v4h-4zM9 3v4m6-4v4M9 17v4m6-4v4M3 9h4m-4 6h4m10-6h4m-4 6h4'],
   ]],
@@ -62,9 +63,22 @@ export function setupNavigation(stopPreview) {
   picker.setAttribute('aria-label', 'Category');
   picker.onchange = () => select(picker.value);
   const initial = new URLSearchParams(location.search).get('section');
-  select(pages.has(initial) ? initial : 'comfort');
+  // Legacy connection links open the device setup too.
+  select(pages.has(initial) ? initial : 'toys');
 
-  return function showError(message) {
+  /** Removes a category that this version of the app does not have. */
+  showError.hide = (key) => {
+    const page = pages.get(key);
+    if (!page) return;
+    page.section.hidden = true;
+    page.button.remove();
+    picker.querySelector(`option[value="${key}"]`)?.remove();
+    pages.delete(key);
+    if (active === key) { active = null; select('comfort'); }
+  };
+  return showError;
+
+  function showError(message) {
     if (/^Tip menu/i.test(message)) {
       select('tips');
       const index = Number(message.match(/(?:row|line|item) (\d+)/i)?.[1]) - 1;
@@ -73,5 +87,7 @@ export function setupNavigation(stopPreview) {
     } else if (/^Goal/i.test(message)) select('goals');
     else if (/^Idle pattern/i.test(message)) select('behavior');
     else if (/^Comfort/i.test(message)) select('comfort');
-  };
+    else if (/^Connection:.*(Events API|room name)/i.test(message)) select('sites');
+    else if (/^(Connection|Toys):/i.test(message)) select('toys');
+  }
 }

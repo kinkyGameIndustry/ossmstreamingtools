@@ -20,7 +20,7 @@ import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { Worker } from 'node:worker_threads';
 import { decodeKey } from '../../src/ossm/secure.js';
 import { imageInfo, compareVersions, MIN_OTA_VERSION } from '../../src/ossm/firmware.js';
-import { acceptUpgrade } from '../lib/ws-server.js';
+import { acceptUpgrade } from '../../src/server/ws-server.js';
 import { serverHello, verify } from '../lib/secure-server.js';
 import { serveMessageFile } from '../lib/message-file.js';
 import { formatMessage } from '../../public/messages.js';

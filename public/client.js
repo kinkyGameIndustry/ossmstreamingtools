@@ -5,6 +5,15 @@ const params = new URLSearchParams(location.hash.slice(1));
 export const token = params.get('token') ?? '';
 export const options = params;
 
+/** The address OBS loads the overlay from (Browser source). */
+export function overlayUrl(site) {
+  const url = new URL('/overlay.html', location.origin);
+  url.hash = new URLSearchParams(site ? { token, site } : { token });
+  return url.href;
+}
+
+export function overlayWindowUrl() { return null; }
+
 export function connect(handlers) {
   let source;
   const open = () => {

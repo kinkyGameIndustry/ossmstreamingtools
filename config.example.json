@@ -106,12 +106,6 @@
   ],
   "maxQueue": 25,
   "sites": {
-    "chaturbate": {
-      "tokenValue": 1
-    },
-    "stripchat": {
-      "tokenValue": 1
-    },
     "test": {
       "tokenValue": 1
     }

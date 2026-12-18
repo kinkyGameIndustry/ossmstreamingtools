@@ -5,7 +5,7 @@ const millimetres = { format: (n) => n.toLocaleString('en', { maximumFractionDig
 const percent = { format: (n) => n.toLocaleString('en', { style: 'percent', maximumFractionDigits: 1 }) };
 const clamp = (n) => Math.min(1, Math.max(0, n));
 
-export function setupDepthPreview(onChange) {
+export function setupDepthPreview(onChange, onMachine) {
   const $ = (id) => document.getElementById(id);
   const panel = $('depth-preview');
   const toggle = $('depth-switch');
@@ -191,6 +191,7 @@ export function setupDepthPreview(onChange) {
   connect({
     snapshot(snapshot) {
       machine = snapshot.machine;
+      onMachine?.(machine);
       preview = snapshot.depthPreview;
       if (machine?.homing !== 'homed') motion = null;
       render();
@@ -202,6 +203,7 @@ export function setupDepthPreview(onChange) {
     },
     offline() {
       machine = preview = motion = null;
+      onMachine?.(null);
       stop();
       render();
     },

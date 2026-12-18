@@ -53,7 +53,7 @@ export function verify(key, serverSalt, answer) {
     encrypt: (text) => seal(send.key, send.nonce(), Buffer.from(text, 'utf8')),
     decrypt: (bytes) => {
       const plain = open(receive.key, receive.nonce(), Buffer.from(bytes));
-      return plain && plain.toString('utf8');
+      return plain && Buffer.from(plain).toString('utf8');
     },
   };
 }

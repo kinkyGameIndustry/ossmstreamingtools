@@ -40,6 +40,10 @@ button.onclick = () => {
     : confirm('Make the viewer server temporarily public via Cloudflare? Anyone with a valid private link can be the first to open it.')) update(true);
 };
 button.textContent = 'Start test tunnel';
-update();
+// The extension worker starts after this module. Wait for its first snapshot.
+if (token === 'extension') {
+  button.disabled = true;
+  window.addEventListener('ost-ready', () => update(), { once: true });
+} else update();
 setInterval(() => { if (!document.hidden) update(); }, 3000);
 window.addEventListener('focus', () => update());

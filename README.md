@@ -5,6 +5,80 @@
 
 OSSM Tip Control links tips to movements of your OSSM. You manage the queue and comfort limits in the panel, show an overlay in OBS, and can give one viewer temporary control.
 
+## Browser extension (no other programs needed)
+
+OST also works entirely as a **browser extension for Chrome and Firefox** (Edge and Brave work like Chrome). The extension connects to your OSSM by itself, reads tips straight from the chat of your own room and holds the panel, settings, tip menu, goals and firmware updates. You do not need Node.js, a terminal or any other program for it.
+
+| | Extension | Node app (`npm start`) |
+|---|---|---|
+| Tips from the chat of your room | Chaturbate, Stripchat, BongaCams, CAM4, MyFreeCams | No |
+| Chaturbate Events API | Yes | Yes |
+| Panel, settings, comfort limits, firmware updates | Yes | Yes |
+| OBS overlay | Window capture, or OBS browser source with the small [overlay helper](#obs-with-the-extension) | Browser source |
+| Viewer links (control by tipper) | Yes, with the OST helper and cloudflared | Yes |
+
+### Install
+
+1. Build the extension once: `npm run build:extension`. This makes `dist/chrome`, `dist/firefox` and a zip for each.
+2. **Chrome** (116 or newer): open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick the `dist/chrome` folder.
+   **Firefox** (142 or newer): open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and pick `dist/firefox/manifest.json`. A temporary add-on is removed when Firefox closes. In `about:addons`, allow the extension access to all sites under **Permissions**, or the firmware download and the Events API do not work.
+3. Click the OST button in the toolbar and choose **Open control room**. It opens in its own window.
+
+### Set up
+
+1. In the control room open **Settings → OSSM & Toys**. Enter the OSSM address (`ws://ossm.local/ws` or `ws://<IP>/ws`) and the access key. Save.
+2. When the OSSM shows **Connected · view only**, enter the six-digit code from your remote and choose **Request control**. To change the code on the machine, use **Settings → Control code**.
+3. Under **Settings → Sites → Tips from the site**, switch on your sites and enter your **room name** exactly as it appears in the address of your room. Optionally add the Chaturbate Events API URL.
+4. Open your room or broadcast page on the site in the same browser. A small green **OST · reading tips** label appears at the bottom left. The control room shows the source under **Tip sources**.
+
+**Keep the control room open while you stream.** It runs the engine. If you close it, the OSSM stops within 2 seconds, as it does when the Node app quits. The browser asks before you close it. Settings open in a separate tab next to it.
+
+### How tips are read safely
+
+- Only tip notices that the site itself shows count. The extension recognizes them by the page structure, never by text, so a viewer cannot fake a tip by typing "x tipped 500 tokens".
+- Tips already in the chat when the page opens, and the chat history a site replays in its first seconds, never count.
+- Only tips from **your own room** count. They come from one tab per site, so the same tip in two open tabs counts once. With the Chaturbate Events API on, Chaturbate tips are not read from the chat as well.
+- The sites change their pages now and then. If tips stop arriving, the label says **chat not found**. For Chaturbate, the Events API is the most reliable choice. Test every site once with a small tip before you go live.
+
+### Vibrators and other toys
+
+Open **Settings → OSSM & Toys**. Choose **Toys only** to stream without an OSSM, or **OSSM and toys** to run both. Save before connecting. The speed and duration of each regular tip action control the toy, subject to **Maximum toy intensity**. Keep OST paused while setting up or testing. Changing the output route stops playback until you start again. Toy-only mode supports the tip queue and goal rewards.
+
+- **Intiface Central / Buttplug.io.** Start the server in Intiface Central or use the WebSocket address of your Buttplug v3-compatible server. The local default is `ws://127.0.0.1:12345`. In OST, click **Connect**, click **Find toys**, then select a vibration or oscillation output and use **Test for 2 seconds**. Select the output again if you reconnect. [Intiface setup](https://intiface.com/docs/intiface-central/quickstart/)
+- **XToys.** In your XToys profile create a **Private Webhook**, then add that webhook and the toy to your XToys session and attach a script to both. Add a webhook trigger for action `ost`. On every event restart a short job that sets the toy to the received `intensity` (0–100), waits the received `seconds` (cap it at five), and sets the output to zero. A zero-intensity event should cancel the job and set the output to zero immediately. Set the script's final action to zero as well. This timeout lets the toy stop if renewals from OST are interrupted. Paste the webhook ID into OST, save and use the two-second test. Confirm the toy responds and stops. A successful webhook request confirms delivery to XToys. [XToys webhook guide](https://guide.xtoys.app/tools/webhook.html) · [XToys script jobs and triggers](https://guide.xtoys.app/script-creation/definitions.html)
+
+#### Assign toys to an action
+
+In **Settings → Tip menu**, choose a website and enter a token amount to preview the matching action without sending any commands. The editor always uses OST points. Each row shows the equivalent token range for the selected site. **Duplicate** copies an action and its toy assignments to a new range above the highest amount. Overlapping ranges are highlighted before saving.
+
+Open **Toy outputs** on an action. Select **Choose toys and intensities**, tick the outputs you want to run together, and enter a separate intensity for each. The global **Maximum toy intensity** still applies. Leave the list empty to run that action without a toy. **Default toy · follow OSSM speed** keeps the previous behavior. **Default toy · separate intensity** provides its own slider. With **OSSM and toys** selected, clear **Run OSSM for this action** to pause the machine throughout a toy action. The action clock waits until the OSSM is stationary. Session startup can still require homing. Use **Toys only** to keep the machine disconnected for the entire session. Goal rewards have the same options. If an assigned output is unavailable, OST pauses.
+
+### When an Intiface toy disconnects
+
+The control room lists connected toys and their requested intensities. When a toy disappears, OST pauses and keeps the current action and queue. **Wait for reconnect** keeps playback paused. Use **Reconnect** for the server or **Find toys** to scan. If the default toy disconnected, select its output again under **Manage toys**.
+
+**Continue without missing toys** excludes those outputs for this session. With the OSSM enabled, you can also continue with the OSSM alone if Intiface goes offline. Toys-only mode requires at least one remaining toy. An action assigned only to skipped toys can still use its queue time without toy motion. Press **START** or **RESUME** and confirm to continue. Pause and choose **Restore skipped toys** to use them again. Saved tip assignments stay intact.
+
+For Intiface, use **Find toys** first. Give identical devices distinct display names in Intiface before assigning them. OST uses those names and actuator channels to reconnect assignments even if the server renumbers the devices. [Buttplug device display names](https://buttplug.io/docs/spec-v3/spec/enumeration/)
+
+For XToys, click **Add XToys connection** for each additional toy. Use a separate private webhook and linked XToys script for each connection, then save and run the two-second test for each one. The list of tested connections remains valid for the current OST session.
+
+### Viewer links with the extension
+
+1. Start **OST Overlay.command** or run `npm run overlay` with Node.js 22 or newer. This one helper also supports OBS. Install cloudflared for public sharing.
+2. In **Tip menu** add an action. Under **Type** select **Control by tipper · OSSM** or **Control by tipper · toy**. For a toy link, enable toys under **OSSM & Toys** and select a default output first. Set the points and minutes, then save.
+3. In the control room choose **Start test tunnel** and confirm. Wait for the Cloudflare address. Approve a control tip and send its private link directly to the tipper. Testing their link yourself claims it on your device.
+4. A toy link controls only the default toy and starts at zero. The lowest of the toy intensity limit, viewer speed limit and comfort speed limit applies. A disconnected viewer loses their input lease. **Take away** ends a turn. Closing the helper or stopping an established tunnel revokes approved links.
+
+Only the viewer listener is shared. The default local ports are 4747 for OBS and 4849 for viewers. If occupied, the helper tries 4750 and 4850 respectively. Copy the URLs shown after the helper connects. Avoid controlling the same device from two OST sessions.
+
+### OBS with the extension
+
+OBS cannot open a page inside a browser extension. Choose one of these:
+
+- **Without extra programs:** **Settings → OBS overlay** links to the overlay in its own window. Capture that window in OBS with **Window Capture** and add a **Chroma Key** filter: the window has a green background.
+- **As a browser source:** start the small overlay helper on the same computer, with **OST Overlay.command** or `npm run overlay`. Copy the URL from **Settings → OBS overlay** into an OBS browser source of 1920 × 1080.
+
 ## Choose how to start
 
 Install **Node.js 22 or newer**. On macOS, double-click the right launcher, or run the command in the project folder. OST stands for OSSM Streaming Tools:
@@ -64,6 +138,8 @@ Keep your configuration files, QR link and terminal output private. The Events A
 
 `YOUR_TOKEN` is an example. Use the copy button or the **Overlay** link from the terminal. Add options after the token, for example `&side=right&scale=1.2&menu=1`. The tip menu with amounts then appears on every site that shows this OBS source.
 
+In **Settings → OBS overlay**, enable **Show tip menu** and choose **Amounts**. **OST points** uses your shared points menu. **Tokens for the overlay site** shows the exact whole-token range for each action using that site's configured factor. Select the site above the OBS URL and copy a separate link for each site's Browser source, or open its overlay window for Window Capture. In token mode, a shared link without a site hides numeric amounts. **Hide amounts** keeps the action names, goal progress bar and latest tips visible while removing their numeric amounts.
+
 Does OBS run on another computer? `127.0.0.1` always refers to the computer on which you open the link. On a trusted local network you can set `server.host` to `0.0.0.0`, restart the app and use the local IP address of the app's computer. That also makes the panel reachable on that network. Keep the test environment local.
 
 ## Safety
@@ -95,11 +171,19 @@ and is stored in the file of the chosen environment. The server checks and clamp
 |---|---|
 | Comfort limits | Speed, depth range, stroke length, ramp-up and acceleration for mouse control and the depth test |
 | Behavior & queue | Idle behavior, resuming, M5 remote, tips during a pause and maximum queue length |
-| Tip menu | Token range, pattern, motion, duration and what happens on a next tip |
+| Tip menu | Point range, pattern, motion, duration and what happens on a next tip |
 | Tip goals | Amount per goal and an optional reward |
 | Viewer links | Approval, patterns, mouse control, limits and validity |
 | Sites | Conversion factor per site when multistreaming |
 | OBS overlay | Position, size, names, latest tips, stroke bar, tip menu and the URL for OBS |
+
+### When the queue is empty
+
+In **Settings → Behavior & queue**, choose whether OST slows down and pauses in place, plays an idle pattern, or retracts and holds. **Retract to a set position** lets you enter a depth in percent. **Retract fully** requests 0% depth, the retracted end of the calibrated range in your configured depth direction. Retraction uses the firmware's manual positioning and respects its safety limits. Firmware without manual positioning falls back to pausing in place. Clearing the queue removes waiting tips. The active tip finishes before the empty-queue behavior starts.
+
+A paused control room can override torque for the session under **OSSM → Torque**. This takes priority over each tip or goal setting. Choose **Use tip and global settings** to clear the override. An action set to **Use global setting** follows **Settings → Behavior & queue**. Changes apply when the next OSSM action runs.
+
+Use **Torque during tip control** to keep the machine's setting or to switch Torque on or off on compatible firmware. With Torque enabled, set **Torque force %** to choose the motor output used by the firmware's Torque feature. On older firmware with a separate **Torque** pattern, that pattern still uses its **Sensation** setting.
 
 ### Testing depth
 
@@ -121,7 +205,7 @@ pause the motion. Tip control then resumes from the panel.
 
 ## Control by a tipper
 
-A tip menu row of the kind **Control by tipper** (e.g. 300+ tokens = 3 minutes) lets one
+A tip menu row of the kind **Control by tipper** (e.g. 300+ points = 3 minutes) lets one
 viewer control the machine themselves through a one-time link.
 
 1. The tip comes in. The panel shows **dave bought 3 min control** with *Approve / Refuse*
@@ -166,14 +250,26 @@ more tokens with the example menu, approve in the panel, and click *Open the new
 
 ## Tip menu and goals
 
-- `tipMenu`: per item `min`/`max` (tokens), `pattern` (the name as the machine reports it, e.g.
+- `tipMenu`: per item `min`/`max` (OST points), `pattern` (the name as the machine reports it, e.g.
   `"Teasing Pounding"`), `speed`/`depth`/`stroke` (0..1), `sensation` (-1..1), `seconds`, and `mode`:
   - `queue`: at the back of the queue;
   - `replace`: replaces the current action;
   - `stack`: the same action that is already running gets extra time.
-- `goals`: consecutive targets in tokens. With `action`, an action is queued as soon as the goal is reached.
+- `goals`: consecutive targets in OST points. With `action`, an action is queued as soon as the goal is reached.
 - `idle`: optional. An action for when the queue is empty, otherwise the machine pauses.
 - `sites.<site>.tokenValue`: conversion factor when you stream on several sites at once.
+
+OST multiplies incoming tokens by the site's factor. It uses whole points for menu ranges and keeps fractional points for goals. One point represents about €0.10 of viewer spending at these reference prices. The actual checkout price varies by country, package, payment method and discounts. In **Settings → Sites**, use **Use reference rates** and save to replace previously saved factors for the five sites. You can also enter a custom factor of 10 × the checkout price in euros ÷ tokens in the package.
+
+| Site | Reference package | Default factor | Tokens for about €5 |
+|---|---|---:|---:|
+| Chaturbate | 100 for $12.06 at the reported European checkout | 1.126 | 44 |
+| Stripchat | 86 for €9.99 by card in Germany | 1.162 | 43 |
+| BongaCams | 140 for €10 by card or bank transfer in Germany | 0.714 | 70 |
+| CAM4 | 100 for €18.99 plus a reported €1 fee | 1.999 | 25 |
+| MyFreeCams | 200 for $19.99 on the official price table | 0.933 | 54 |
+
+Reference packages checked 18 December 2026. USD prices use the ECB rate of 17 December 2026 (€1 = $1.0711). [ECB](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html?date=2026-11-16) · [Chaturbate checkout report](https://www.chaturbatenow.com/chaturbate-token-calculator-602/) · [Stripchat checkout report](https://18plusradar.com/en/guides/stripchat-token-prices) · [BongaCams checkout report](https://18plusradar.com/en/guides/bongacams-token-prices) · [CAM4 package report](https://www.wecamgirls.com/articles/cam4-tokens-and-shows) · [MyFreeCams official price table](https://wiki.myfreecams.com/wiki/Payment_Information_for_Models)
 
 The available patterns come from the connected firmware. After a firmware change, check that the patterns in your tip menu are still available.
 
@@ -284,4 +380,4 @@ The results below come from simulating `fix/fast-stop-and-resume-speed`. They de
 - In the local source version under `firmware/ossm`, `PatternSender::send` ignores a failed `try_send`. With a full queue, a stop command can also be lost. Check which firmware you use and keep a physical way to stop within reach.
 - One client at a time can have WebSocket control. The M5 remote via ESP-NOW can additionally pause or stop.
 - The app applies the comfort limits to the commands it sends itself. Check the settings again when you switch control.
-- Chaturbate has a built-in Events API integration. The Stripchat route in the test dashboard simulates a request to `POST /api/tip`. Real tips from other sites need a separate integration.
+- Chaturbate has a built-in Events API integration. The browser extension reads tips from the chat of Chaturbate, Stripchat, BongaCams, CAM4 and MyFreeCams. Its recognition of those chats was built from public information about the sites and tested on simulated pages, not yet in a live broadcast on every site.

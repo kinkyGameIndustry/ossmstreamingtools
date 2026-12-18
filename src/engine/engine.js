@@ -8,8 +8,8 @@
 // - Every setting is clamped to the performer's comfort limits, and speed, depth
 //   and stroke move toward their target gradually (ramping), starting from 0.
 
-import { EventEmitter } from 'node:events';
-import { DEFAULT_BEHAVIOR, DEFAULT_OVERLAY } from '../settings.js';
+import { EventEmitter } from '../lib/emitter.js';
+import { defaultTokenValue, DEFAULT_BEHAVIOR, DEFAULT_OVERLAY, PAGE_SITES } from '../settings.js';
 import { RemoteControl } from './remote-control.js';
 import { motionRange, orientDepth } from '../ossm/link.js';
 import { formatMessage } from '../../public/messages.js';
@@ -25,6 +25,7 @@ export const HOLD_REASONS = {
   fault: 'Machine fault',
   'homing-failed': 'Homing was not confirmed',
   'depth-preview': 'Tip control paused for the depth test',
+  'idle-park-failed': 'The OSSM did not reach its parking position',
   'firmware-update': 'Stopped for a firmware update',
 };
 
@@ -55,11 +56,12 @@ const MOVE_RETRY_MS = 300;
 // forwards setting changes at most every 250 ms (slowing down is immediate in
 // the fixed firmware), so the resume uses the new speed, not the old one.
 const RESUME_DELAY_MS = 300;
-const MAX_RECENT_TIPS = 12;
+const MAX_RECENT_TIPS = 30;
 const STARTUP_HOMING_TIMEOUT_MS = 45_000;
 const PREVIEW_LEASE_MS = 1800;
 const PREVIEW_START_TIMEOUT_MS = 20_000;
 const PREVIEW_SPEED_MM_S = 10;
+const PARK_TIMEOUT_MS = 45_000;
 
 const isMotorOff = (info) => info.state?.engine === 'idle' && info.status?.motor === 'disabled';
 
@@ -69,7 +71,7 @@ export class TipEngine extends EventEmitter {
    * @param {object} machine OssmLink-like: info, patternIndex(), patternName(), play(), pause(),
    *                         resume(), stopMachine(), set()
    */
-  constructor(config, machine, { now = () => Date.now(), resumeDelayMs = RESUME_DELAY_MS, schedule = setTimeout } = {}) {
+  constructor(config, machine, { now = () => Date.now(), resumeDelayMs = RESUME_DELAY_MS, schedule = setTimeout.bind(globalThis) } = {}) {
     super();
     this.machine = machine;
     this.now = now;
@@ -100,6 +102,8 @@ export class TipEngine extends EventEmitter {
     this.depthPreview = null;
     this.startupHoming = null;
     this.parkedPattern = null;
+    this.idlePark = null;
+    this.sentTorque = null;
     this.viewerPauseDeadline = 0;
     this.resumeGeneration = 0;
     this.heldForPreview = false;
@@ -111,6 +115,9 @@ export class TipEngine extends EventEmitter {
   }
 
   configure(config) {
+    this.toyOnly = config.toys?.route === 'toys';
+    this.toysEnabled = ['both', 'toys'].includes(config.toys?.route);
+    this.toyLimit = config.toys?.maxIntensity ?? 0.3;
     this.limits = { ...DEFAULT_LIMITS, ...(config.limits ?? {}) };
     this.idle = config.idle ?? null;
     this.tipMenu = (config.tipMenu ?? []).map((item, i) => ({
@@ -135,6 +142,10 @@ export class TipEngine extends EventEmitter {
 
   // ---- Tips -------------------------------------------------------------
 
+  tokenValue(site) {
+    return this.sites[site]?.tokenValue ?? defaultTokenValue(site);
+  }
+
   /**
    * @param {{site: string, id?: string, user?: string, tokens: number, message?: string}} tip
    * @returns {{accepted: boolean, item?: object, points?: number}}
@@ -150,9 +161,11 @@ export class TipEngine extends EventEmitter {
       if (this.seenTipIds.size > 5000) this.seenTipIds = new Set([...this.seenTipIds].slice(-2500));
     }
 
-    const points = tokens * (this.sites[site]?.tokenValue ?? 1);
+    const points = tokens * this.tokenValue(site);
     this.totalPoints += points;
-    const item = this.tipMenu.find((i) => points >= i.min && points <= i.max) ?? null;
+    // Menu bounds are whole points. Round once so adjacent ranges have no fractional gap.
+    const menuPoints = Math.round(points);
+    const item = this.tipMenu.find((i) => menuPoints >= i.min && menuPoints <= i.max) ?? null;
 
     const entry = {
       id: ++this.tipSequence,
@@ -162,15 +175,27 @@ export class TipEngine extends EventEmitter {
       points,
       item: item?.name ?? null,
       at: this.now(),
+      // How it came in: 'api' (Events API), 'page' (chat of the site), 'test' (panel)
+      via: tip.via ?? null,
+      message: String(tip.message ?? '').slice(0, 120),
+      /** 'queued' (runs), 'paused' (counted, not run), 'none' (no tip menu action) */
+      status: 'queued',
     };
     this.recentTips.unshift(entry);
     this.recentTips.length = Math.min(this.recentTips.length, MAX_RECENT_TIPS);
 
     // While on hold, tips can be set to only count toward the goals
     const runs = item && !(this.hold && this.behavior.tipsDuringHold === 'count-only');
-    if (runs && item.type === 'control') this.remote.create(item, entry);
+    if (runs && item.type === 'control') {
+      if (item.toyControl ? this.toysEnabled : !this.toyOnly) this.remote.create(item, entry);
+      else entry.item = null;
+    }
     else if (runs) this.enqueue(item, entry);
-    else if (item) entry.item = formatMessage('{item} (not run: paused)', { item: item.name });
+    else if (item) {
+      entry.item = formatMessage('{item} (not run: paused)', { item: item.name });
+      entry.status = 'paused';
+    }
+    if (!item) entry.status = 'none';
     this.checkGoals();
     this.emit('tip', entry);
     this.emit('change');
@@ -204,7 +229,8 @@ export class TipEngine extends EventEmitter {
   /** An approved control grant joins the queue like an action. */
   enqueueControl(grant) {
     const action = {
-      item: { id: `control-${grant.id}`, name: grant.name, type: 'control' },
+      item: { id: `control-${grant.id}`, name: grant.name, type: 'control', ossmEnabled: !grant.toyControl,
+        torqueMode: grant.torqueMode, torqueOutput: grant.torqueOutput },
       grant,
       user: grant.user,
       site: grant.site,
@@ -245,7 +271,8 @@ export class TipEngine extends EventEmitter {
   // ---- Performer controls ----------------------------------------------
 
   pause() {
-    if (this.machine.info.state?.engine === 'homing') return this.stop('paused');
+    if (this.toyOnly) return this.setHold('paused');
+    if (this.machine.info.state?.engine === 'homing' || this.idlePark?.stage === 'moving') return this.stop('paused');
     this.depthPreview = null;
     this.setHold('paused');
     this.ownCommand('paused');
@@ -256,6 +283,7 @@ export class TipEngine extends EventEmitter {
     this.depthPreview = null;
     this.parkedPattern = null;
     this.setHold(reason);
+    if (this.toyOnly) return;
     this.ownCommand('stopped');
     this.stopPending = Boolean(this.machine.stopMachine());
     this.heldForPreview = false;
@@ -280,6 +308,7 @@ export class TipEngine extends EventEmitter {
 
   /** Confirmed by the performer. On this firmware, playing None homes without a stroke. */
   start() {
+    if (this.toyOnly) return this.resume();
     const error = this.controlError();
     if (error) return error;
     if (!this.hold) return 'The OSSM has already started';
@@ -311,15 +340,21 @@ export class TipEngine extends EventEmitter {
     }
 
     if (info.state?.engine === 'paused') return this.stop('homing-failed');
-    if (info.status?.homing !== 'homed' || info.status.motor !== 'ready'
-        || info.state?.engine !== 'playing' || info.state.pattern !== startup.pattern) return;
+    if (info.status?.homing !== 'homed' || info.status.motor !== 'ready') return;
+    const playingNone = info.state?.engine === 'playing' && info.state.pattern === startup.pattern;
+    if (!playingNone && info.state?.engine !== 'ready') return;
     this.startupHoming = null;
-    this.parkedPattern = startup.pattern;
+    this.parkedPattern = playingNone ? startup.pattern : null;
     this.resume();
   }
 
   /** Resume tip control. Returns an error text if that is not possible now. */
   resume() {
+    if (this.toyOnly) {
+      this.hold = null;
+      this.emit('change');
+      return null;
+    }
     const error = this.controlError();
     if (error) return error;
     const info = this.machine.info;
@@ -328,17 +363,21 @@ export class TipEngine extends EventEmitter {
 
     // Start low and ramp up. Forget what the machine was told before: it may
     // have restarted since.
-    const start = this.startSpeed();
+    const toysNext = this.toysWithoutMachine(this.current ?? this.queue[0]);
+    const start = toysNext ? 0 : this.startSpeed();
     this.commanded = { speed: start, depth: null, stroke: null, sensation: null };
     this.machine.set({ speed: start });
     this.sent = { speed: start };
     this.hold = null;
-    this.autoPaused = Boolean(this.current?.grant?.manualMode || this.heldForPreview);
+    this.autoPaused = Boolean(this.current?.grant?.manualMode || this.heldForPreview || (toysNext && info.state?.engine === 'paused'));
     // Nothing asked of the machine yet; the next play/resume sets what we expect
     this.expect = null;
     this.settled = true;
     this.resumeAfterPauseBy = waitingForPause ? this.now() + SETTLE_TIMEOUT_MS : 0;
-    if (info.state?.engine === 'paused' && !this.autoPaused) this.resumeMachine();
+    if (info.state?.engine === 'paused' && !this.autoPaused) {
+      if (this.target() && !this.syncTorque()) { this.setHold('paused'); return 'Could not apply torque'; }
+      this.resumeMachine();
+    }
     this.heldForPreview = false;
     this.emit('log', 'info', 'started by the performer');
     this.emit('change');
@@ -347,6 +386,7 @@ export class TipEngine extends EventEmitter {
 
   /** The settings tab owns a short lease. Renewals can move an existing test, never start one. */
   previewDepth({ action, id, depth } = {}) {
+    if (this.toyOnly) return 'Depth testing requires the OSSM output';
     if (typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id)) return 'Invalid depth test';
     const preview = this.depthPreview;
     if (action === 'off') {
@@ -550,7 +590,7 @@ export class TipEngine extends EventEmitter {
     this.ownCommand('running');
     const generation = this.resumeGeneration;
     const go = () => {
-      if (generation !== this.resumeGeneration || this.hold || this.viewerPauseDeadline) return;
+      if (generation !== this.resumeGeneration || this.hold || this.viewerPauseDeadline || this.toysWithoutMachine(this.current ?? this.queue[0])) return;
       const info = this.machine.info;
       if (info.state?.engine !== 'paused' && info.status?.motor !== 'paused') return;
       this.machine.resume();
@@ -597,6 +637,7 @@ export class TipEngine extends EventEmitter {
    * performer acting on the machine (e.g. the M5 remote).
    */
   onMachineState(state) {
+    if (this.toyOnly) return;
     if (this.depthPreview || this.startupHoming) return;
     const actual = { playing: 'running', homing: 'running', manual: 'running', paused: 'paused' }[state.engine] ?? 'stopped';
     // 'follow': resuming on the machine/remote after pausing or stopping there
@@ -626,6 +667,7 @@ export class TipEngine extends EventEmitter {
   }
 
   onMachineStatus(status) {
+    if (this.toyOnly) return;
     if (status.fault || status.homing === 'failed') {
       this.endDepthPreview();
       this.setHold('fault');
@@ -633,6 +675,7 @@ export class TipEngine extends EventEmitter {
   }
 
   onControl(inControl) {
+    if (this.toyOnly) return;
     if (!inControl) {
       this.endDepthPreview();
       this.setHold('no-control');
@@ -640,6 +683,7 @@ export class TipEngine extends EventEmitter {
   }
 
   onDisconnected() {
+    if (this.toyOnly) return;
     this.endDepthPreview();
     this.setHold('link-lost');
   }
@@ -657,6 +701,8 @@ export class TipEngine extends EventEmitter {
     if (this.current?.grant) this.current.grant.drag = null;
     this.resumeAfterPauseBy = 0;
     this.autoPaused = false;
+    this.idlePark = null;
+    this.sentTorque = null;
     this.emit('change');
   }
 
@@ -666,11 +712,41 @@ export class TipEngine extends EventEmitter {
     this.expectSince = this.now();
   }
 
+  tickViewer(grant, dtMs) {
+    // Control by a viewer: wait for them when it is their turn
+    if (grant) {
+      grant.status = 'active';
+      if (this.remote.connected(grant)) grant.waitedMs = 0;
+      else {
+        grant.waitedMs += dtMs;
+        if (grant.waitedMs > this.remote.settings.waitSeconds * 1000) {
+          this.remote.finish(grant, grant.secret ? 'done' : 'missed');
+        }
+      }
+    }
+  }
+
+  toysWithoutMachine(action = this.current) {
+    return action?.item.ossmEnabled === false;
+  }
+
+  machineStill() {
+    return ['paused', 'idle', 'ready'].includes(this.machine.info.state?.engine);
+  }
+
   // ---- The loop --------------------------------------------------------
 
   /** Advance by dtMs. Call about 10 times per second. */
   tick(dtMs) {
     this.remote.tick();
+    if (this.toyOnly) {
+      if (!this.hold) {
+        const grant = this.current?.grant;
+        this.tickViewer(grant, dtMs);
+        this.advanceQueue(!grant || this.remote.connected(grant) ? dtMs : 0);
+      }
+      return;
+    }
     this.syncManualAcceleration();
     if (this.depthPreview) return this.tickDepthPreview();
     if (this.startupHoming) return this.tickStartupHoming();
@@ -692,50 +768,55 @@ export class TipEngine extends EventEmitter {
       // still in flight. Keep speed low until we know what the firmware did.
       if (engine === 'paused') {
         this.resumeAfterPauseBy = 0;
-        if (!this.autoPaused) this.resumeMachine();
+        if (this.toysWithoutMachine(this.current ?? this.queue[0])) this.autoPaused = true;
+        else if (!this.autoPaused) this.resumeMachine();
         return;
       }
       if (this.now() >= this.resumeAfterPauseBy) return this.setHold('paused');
       if (engine !== 'idle' && engine !== 'ready') return;
       this.resumeAfterPauseBy = 0;
     }
+    if (this.idlePark && this.idlePark.stage !== 'done') return this.finishIdlePark(info);
     const parked = engine === 'playing' && this.parkedPattern !== null && info.state.pattern === this.parkedPattern;
     const playing = engine === 'playing' && !parked;
     // Manual control in the firmware's own mode: the time runs while dragging
     const dragging = engine === 'manual' && Boolean(this.current?.grant?.drag);
 
-    // Control by a viewer: wait for them when it is their turn
     const grant = this.current?.grant;
-    if (grant) {
-      grant.status = 'active';
-      if (this.remote.connected(grant)) grant.waitedMs = 0;
-      else {
-        grant.waitedMs += dtMs;
-        if (grant.waitedMs > this.remote.settings.waitSeconds * 1000) {
-          this.remote.finish(grant, grant.secret ? 'done' : 'missed');
-        }
-      }
-    }
+    this.tickViewer(grant, dtMs);
 
     // Timers only run while the machine really plays (and the viewer is there)
-    if (this.current && (playing || dragging) && (!this.current.grant || this.remote.connected(this.current.grant))) {
-      this.current.remainingMs -= dtMs;
-      if (this.current.remainingMs <= 0) {
-        if (this.current.grant) this.remote.finish(this.current.grant, 'done');
-        this.current = null;
-        this.emit('change');
+    const running = this.toysWithoutMachine() ? this.machineStill() && (!grant || this.remote.connected(grant))
+      : (playing || dragging) && (!grant || this.remote.connected(grant));
+    this.advanceQueue(running ? dtMs : 0);
+
+    // Keep an active toy action distinct from an empty queue (no parking or idle pattern).
+    if (this.toysWithoutMachine()) {
+      this.resumeGeneration++;
+      this.commanded.speed = 0;
+      this.sent = {};
+      this.parkedPattern = null;
+      if (this.machineStill()) {
+        this.autoPaused = engine === 'paused';
+        this.expect = this.autoPaused ? 'paused' : 'stopped';
+        this.settled = true;
+        return;
       }
-    }
-    if (!this.current && this.queue.length) {
-      this.current = this.queue.shift();
-      this.emit('log', 'info', `start ${this.current.item.name} (${this.current.user})`);
-      this.emit('change');
+      if (this.expect === 'paused' && !this.settled) {
+        if (this.now() - this.expectSince >= SETTLE_TIMEOUT_MS) this.stop('paused');
+        return;
+      }
+      this.ownCommand('paused');
+      if (!this.machine.pause()) this.stop('paused');
+      return;
     }
 
     const target = this.target();
     const dt = dtMs / 1000;
 
     if (!target) {
+      const mode = this.behavior.whenIdle;
+      if ((mode === 'park-near' || mode === 'park-out') && this.startIdlePark(info, mode)) return;
       // The firmware's manual mode with nobody dragging: stop following.
       // The machine keeps its position, motor and calibration ('ready').
       if (engine === 'manual') {
@@ -751,7 +832,7 @@ export class TipEngine extends EventEmitter {
       if (parked) return;
       // Nothing to do: slow down and pause, preserving calibration.
       // (not a hold: the next tip continues)
-      this.rampSpeed(0, dt);
+      if (this.rampSpeed(0, dt)) this.machine.set({ speed: round3(this.commanded.speed) });
       if (this.commanded.speed === 0 && playing && !this.autoPaused) {
         this.autoPaused = true;
         this.ownCommand('paused');
@@ -768,6 +849,8 @@ export class TipEngine extends EventEmitter {
       return;
     }
     this.parkedPattern = null;
+    this.idlePark = null;
+    if (!this.syncTorque()) return;
     const t = this.clamp(target);
     if (grant) {
       // Entering a viewer's turn or lowering a limit must clamp the *next*
@@ -801,8 +884,8 @@ export class TipEngine extends EventEmitter {
         this.lastPlayAt = this.now();
         this.autoPaused = false;
         this.ownCommand('running');
-        // Leaving the firmware's manual mode: a pattern starts from speed 0 too
-        if (target.manual || engine === 'manual') {
+        // Load the new stroke before leaving a calibrated stationary position or manual mode.
+        if (target.manual || parked || engine === 'manual' || engine === 'ready') {
           this.commanded = { ...t, speed: 0 };
           this.sent = { ...this.commanded };
           if (!this.setPattern(this.commanded)) return;
@@ -832,7 +915,103 @@ export class TipEngine extends EventEmitter {
     if (play) this.machine.play(idx);
   }
 
-  /** Whether manual control uses the firmware's own manual mode ('move'). */
+  advanceQueue(dtMs) {
+    if (this.current && dtMs > 0) {
+      this.current.remainingMs -= dtMs;
+      if (this.current.remainingMs <= 0) {
+        if (this.current.grant) this.remote.finish(this.current.grant, 'done');
+        this.current = null;
+        this.emit('change');
+      }
+    }
+    if (this.toyOnly) {
+      while (this.queue[0]?.grant && !this.queue[0].grant.toyControl) this.remote.finish(this.queue.shift().grant, 'revoked');
+    }
+    if (!this.current && this.queue.length) {
+      this.current = this.queue.shift();
+      this.emit('log', 'info', `start ${this.current.item.name} (${this.current.user})`);
+      this.emit('change');
+    }
+  }
+
+  startIdlePark(info, mode) {
+    const engine = info.state?.engine;
+    const range = motionRange(info);
+    if (!this.nativeManual() || !range || info.status?.homing !== 'homed'
+        || !['playing', 'manual', 'ready', 'paused'].includes(engine)
+        || (engine === 'paused' && !this.autoPaused)) return false;
+
+    // Parking may go shallower than the minimum depth for patterns.
+    const depth = mode === 'park-out' ? 0 : Math.min(this.behavior.idleParkDepth, this.limits.maxDepth);
+    const position = round3(orientDepth(depth, this.reverseDepth));
+    if (this.idlePark?.position === position) return engine === 'ready';
+
+    const speed = round3(Math.min(this.limits.maxSpeed, PREVIEW_SPEED_MM_S / info.hello?.maxVelocity));
+    if (!Number.isFinite(speed) || speed <= 0) return false;
+    if (!this.machine.set({ depth: position, stroke: 0, speed }) || !this.machine.move(position)) {
+      this.stop('idle-park-failed');
+      return true;
+    }
+
+    this.idlePark = {
+      position, stage: 'moving', beforeMove: info.motion,
+      targetMm: range.minPosition + position * (range.maxPosition - range.minPosition),
+      deadline: this.now() + PARK_TIMEOUT_MS,
+    };
+    this.ownCommand('running');
+    this.parkedPattern = null;
+    this.autoPaused = false;
+    this.commanded.speed = 0;
+    this.sent = {};
+    this.sentMove = null;
+    this.sentRange = null;
+    this.lastPlayAt = -Infinity;
+    return true;
+  }
+
+  finishIdlePark(info) {
+    const park = this.idlePark;
+    if (park.stage === 'pausing' && info.state?.engine === 'ready') {
+      park.stage = 'done';
+      return;
+    }
+    if (this.now() >= park.deadline) return this.stop('idle-park-failed');
+    const motion = info.motion;
+    if (park.stage !== 'moving' || info.state?.engine !== 'manual' || !Number.isFinite(motion?.position)
+        || motion === park.beforeMove || motion.phase !== 'ready'
+        || Math.abs(motion.position - park.targetMm) > 0.5) return;
+    this.ownCommand('stopped');
+    if (!this.machine.pause()) return this.stop('idle-park-failed');
+    park.stage = 'pausing';
+  }
+
+  syncTorque() {
+    const item = this.current?.item;
+    const source = this.torqueOverride ?? (item?.torqueMode ? item : this.behavior);
+    let { torqueMode, torqueOutput } = source;
+    const info = this.machine.info;
+    if (this.torqueBaseline?.hello !== info.hello) this.torqueBaseline = null;
+    if (torqueMode === 'machine' && this.torqueBaseline) {
+      torqueMode = this.torqueBaseline.on ? 'on' : 'off';
+      torqueOutput = this.torqueBaseline.output;
+    }
+    if (torqueMode === 'machine' || this.machine.canSetTorque?.() !== true) {
+      this.sentTorque = null;
+      return true;
+    }
+    const hello = this.machine.info.hello;
+    this.torqueBaseline ??= { hello, ...info.state.tracking };
+    const on = torqueMode === 'on';
+    const output = on ? torqueOutput : null;
+    if (this.sentTorque && this.sentTorque.hello === hello && this.sentTorque.on === on && this.sentTorque.output === output) return true;
+    // Set the force before enabling Torque, so a saved firmware value cannot take effect first.
+    if (on && (this.machine.info.state.tracking.output !== output || (this.sentTorque && this.sentTorque.output !== output)) && !this.machine.setTorqueOutput(output)) return false;
+    if ((this.machine.info.state.tracking.on !== on || (this.sentTorque && this.sentTorque.on !== on)) && !this.machine.setTorque(on)) return false;
+    this.sentTorque = { hello, on, output };
+    if (source.torqueMode === 'machine') this.torqueBaseline = null;
+    return true;
+  }
+
   /**
    * Passes the acceleration limit of manual moves to the machine: once per
    * connection and whenever the setting changes.
@@ -845,6 +1024,7 @@ export class TipEngine extends EventEmitter {
     if (this.machine.set({ acceleration: value })) this.sentAcceleration = { hello: info.hello, value };
   }
 
+  /** Whether manual control uses the firmware's own manual mode ('move'). */
   nativeManual() {
     return this.machine.canMove?.() === true;
   }
@@ -915,6 +1095,7 @@ export class TipEngine extends EventEmitter {
   }
 
   target() {
+    if (this.toysWithoutMachine()) return null;
     if (this.current?.grant) return this.remote.target(this.current.grant);
     if (this.current) return this.current.item;
     return this.behavior.whenIdle === 'idle-pattern' ? this.idle : null;
@@ -964,6 +1145,7 @@ export class TipEngine extends EventEmitter {
       startupHoming: Boolean(this.startupHoming),
       firmwareUpdate: Boolean(this.firmwareUpdate),
       depthPreview: this.depthPreview && { id: this.depthPreview.id, stage: this.depthPreview.stage },
+      torque: { override: this.torqueOverride ?? null, tracking: info.state?.tracking ?? null, defaultOutput: this.behavior.torqueOutput },
       machine: {
         connected: info.connected,
         inControl: info.inControl,
@@ -998,6 +1180,7 @@ export class TipEngine extends EventEmitter {
       limits: this.limits,
       behavior: this.behavior,
       overlay: this.overlay,
+      overlayTokenValues: Object.fromEntries(PAGE_SITES.map((site) => [site, this.tokenValue(site)])),
     };
   }
 

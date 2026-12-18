@@ -1,5 +1,5 @@
 // Minimal WebSocket server side (RFC 6455) on top of node:http, no dependencies.
-// Enough for the virtual OSSM: text and binary frames, ping/pong, close.
+// Enough for the virtual OSSM and the overlay helper: text and binary frames, ping/pong, close.
 
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
