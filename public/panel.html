@@ -15,7 +15,7 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 880px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+  main { max-width: 1440px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
   h1 { font-size: 20px; margin: 0; }
   h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 8px; }
@@ -51,7 +51,6 @@
   #control-list button.go { border-color: var(--ok); color: var(--ok); }
   #control-list button.no { border-color: var(--bad); color: var(--bad); }
   #control-list code { font: 12px ui-monospace, monospace; word-break: break-all; background: var(--bg); padding: 4px 6px; border-radius: 6px; flex-basis: 100%; }
-  #panel-torque { margin-top:12px; }
   #torque-form select { max-width:100%; color:var(--text); background:var(--bg); font:inherit; border:1px solid var(--line); border-radius:8px; padding:7px; }
   #torque-force { width:5em; }
   #toy-card { overflow-wrap: anywhere; }
@@ -62,10 +61,29 @@
   #toy-list strong { color: var(--ok); }
   #toy-notice { margin-top: 8px; }
   #toy-card a { color: var(--accent); }
+  #viewer-live [hidden] { display: none; }
+  .live-views { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; margin-bottom: 10px; }
+  .live-views figure { margin: 0; }
+  .live-views :is(video, img) { display: block; width: 100%; aspect-ratio: 16/9; object-fit: contain; background: #111; border-radius: 12px; }
+  .live-views figcaption { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  #live-devices { margin: 8px 0 0; font-size: 14px; } #live-devices a { color: var(--accent); }
+  #viewer-live select { font: inherit; min-width: 0; max-width: 100%; padding: 6px; }
+  #live-problem { color: var(--bad); }
+  #live-chat ul { max-height: 240px; overflow: auto; padding: 8px 0; display: flex; flex-direction: column; gap: 6px; }
+  #live-chat li { display: block; max-width: 80%; padding: 6px 12px; border-radius: 12px; background: var(--bg); overflow-wrap: anywhere; align-self: flex-start; }
+  #live-chat li.performer { align-self: flex-end; background: color-mix(in srgb, var(--accent) 18%, var(--card)); }
+  #live-chat form { display: flex; gap: 8px; } #live-chat input { flex: 1; min-width: 0; }
   .feed-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
   .feed-head a { color: var(--accent); font-size: 14px; }
+  #queue li[data-id] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: 6px; align-items: center; padding: 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); cursor: grab; user-select: none; -webkit-user-select: none; }
+  #queue li.dragging { position: relative; z-index: 1; border-color: var(--accent); box-shadow: 0 6px 18px #10162c38; cursor: grabbing; }
+  #queue li.dragging ~ li, #queue:has(.dragging) { cursor: grabbing; }
+  #queue small { color: var(--muted); } #queue .what small { display: block; } #queue .when { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #queue button { font: 18px/1 system-ui; min-width: 32px; min-height: 34px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+  #queue .grip { cursor: inherit; touch-action: none; } #queue .remove { color: var(--bad); }
+  #queue li:first-child .first { visibility: hidden; }
   #sources li { display: grid; grid-template-columns: 12px minmax(7em, auto) 1fr auto; gap: 4px 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); }
-  #sources li:first-child { border-top: 0; }
+  #sources li:first-child { border-top: 0; } #panels ul > li.muted { display: block; }
   #sources .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); align-self: center; }
   #sources .dot.ok { background: var(--ok); } #sources .dot.warn { background: var(--warn); } #sources .dot.bad { background: var(--bad); }
   #sources .count { color: var(--muted); font-size: 14px; text-align: right; }
@@ -78,10 +96,25 @@
   #tips .what .ran { color: var(--ok); } #tips .what .held { color: var(--warn); }
   #tips li.fresh { animation: fresh 2.5s ease-out; }
   @keyframes fresh { from { background: color-mix(in srgb, var(--accent) 22%, transparent); } to { background: transparent; } }
+  #show-overview [hidden] { display: none; }
+  #show-overview .small-buttons { margin-top: 12px; } #show-overview p { margin: 8px 0 0; }
+  .show-tests { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+  .show-tests input { width: auto; margin: 0; } #show-overview h2 { white-space: nowrap; }
+  .show-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+  .show-facts > div { display: grid; padding: 10px 12px; border-radius: 12px; background: var(--bg); }
+  .show-facts strong { font-size: 24px; font-variant-numeric: tabular-nums; } .show-facts span { font-size: 13px; color: var(--muted); }
+  .show-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 4px 24px; }
+  .show-lists h3 { font-size: 15px; margin: 14px 0 4px; }
+  .show-lists ol { margin: 0; padding: 0; list-style: none; counter-reset: place; }
+  .show-lists li { counter-increment: place; display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  .show-lists li::before { content: counter(place); color: var(--muted); } .show-lists li:first-child { border-top: 0; }
+  .show-lists small { display: block; color: var(--muted); } .show-lists b { white-space: nowrap; font-variant-numeric: tabular-nums; }
   @media (max-width: 520px) { #sources li { grid-template-columns: 12px 1fr auto; } #sources .detail { grid-column: 2 / -1; } }
 </style>
 <link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="overlay-fonts.css">
 <script type="module" src="studio.js"></script>
+<script type="module" src="sharing.js"></script>
 </head>
 <body>
 <main>
@@ -89,132 +122,192 @@
     <h1>OSSM Tip Control</h1>
     <span id="header-tools" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
       <span id="conn" class="muted">Connecting…</span>
+      <button id="edit-dashboard">Edit dashboard</button>
       <a id="settings-link" href="settings.html" style="color:var(--accent)">Settings</a>
     </span>
+    <div id="layout-bar" role="group" aria-label="Panel layouts" hidden></div>
   </header>
 
-  <div id="hold" class="card">
-    <strong id="hold-text">…</strong>
-    <div id="hold-help" class="muted"></div>
+  <div id="top" data-keep-visible>
+    <div id="hold" class="card">
+      <strong id="hold-text">…</strong>
+      <div id="hold-help" class="muted"></div>
+    </div>
+    <div id="controls">
+      <button id="btn-pause">PAUSE</button>
+      <button id="btn-stop">STOP</button>
+      <button id="btn-resume">START</button>
+    </div>
   </div>
 
-  <div id="controls">
-    <button id="btn-pause">PAUSE</button>
-    <button id="btn-stop">STOP</button>
-    <button id="btn-resume">START</button>
-  </div>
-
-  <section class="card" id="toy-card" hidden>
-    <h2 id="toy-title">Toys</h2>
-    <ul id="toy-list"></ul>
-    <div id="toy-notice" role="alert"></div>
-    <div class="small-buttons">
-      <button id="toy-skip" hidden>Continue without missing toys</button>
-      <button id="toy-wait" hidden>Wait for reconnect</button>
-      <button id="toy-retry" hidden>Reconnect</button>
-      <button id="toy-restore" hidden>Restore skipped toys</button>
-      <a id="toy-settings-link">Manage toys</a>
-    </div>
-    <div id="toy-result" role="status"></div>
-  </section>
-
-  <section class="card" id="sharing">
-    <div class="heading">
-      <div><h2>Viewer links</h2><p id="share-state" role="status">Fetching status…</p></div>
-      <div class="small-buttons"><button id="share-toggle" disabled>Start test tunnel</button></div>
-    </div>
-    <details><summary>How do I share a private link without router settings?</summary>
-      <p>In the extension, start OST Overlay.command (or npm run overlay) first. In Tip menu, choose Control by tipper for the OSSM or the default toy.</p>
-      <p>Install <a href="https://developers.cloudflare.com/tunnel/downloads/" target="_blank" rel="noreferrer">cloudflared</a> once. On a Mac with Homebrew, use <code>brew install cloudflared</code>.</p>
-      <p>Start the free test tunnel and wait for the temporary address. Only the viewer server becomes public. Cloudflare handles the connection. Availability is not guaranteed.</p>
-      <p>Use an action of the type “Control by tipper”. Set the amount and the duration in Tip menu. Approve the tip here and send the copied link privately to the viewer. The first device that opens the link gets access.</p>
-    </details>
-    <div id="controls-card" hidden>
-      <p>Share every link privately. Only open it yourself for a test.</p>
-      <ul id="control-list"></ul>
-    </div>
-  </section>
-  <script type="module" src="sharing.js"></script>
-
-  <div class="grid">
-    <div class="card">
-      <h2>OSSM</h2>
-      <dl>
-        <dt>Connection</dt><dd id="m-conn">–</dd>
-        <dt>In control</dt><dd id="m-control">–</dd>
-        <dt>Mode</dt><dd id="m-engine">–</dd>
-        <dt>Pattern</dt><dd id="m-pattern">–</dd>
-        <dt>Calibration</dt><dd id="m-homing">–</dd>
-        <dt>Speed / depth / stroke</dt><dd id="m-values">–</dd>
-      </dl>
-      <details id="panel-torque">
-        <summary>Torque · <span id="torque-state">Checking…</span></summary>
-        <p class="muted">Pause to override all tip and goal settings for this session. Applies on the next OSSM action.</p>
-        <form id="torque-form" class="small-buttons">
-          <select aria-label="Torque override" id="torque-mode">
-            <option value="inherit">Use tip and global settings</option>
-            <option value="on">Always on</option><option value="off">Always off</option>
-          </select>
-          <label id="torque-level" hidden>Force % <input type="number" id="torque-force" min="5" max="100" required></label>
-          <button id="torque-apply">Apply</button>
-        </form>
-        <p id="torque-feedback" role="status"></p>
-      </details>
-      <form id="code-form" style="margin-top:10px;display:flex;gap:8px">
-        <input id="code" inputmode="numeric" maxlength="6" placeholder="Control code" autocomplete="off">
-        <button>Set code</button>
-      </form>
-      <div class="muted" style="font-size:13px;margin-top:4px">Firmware 2.2.0 and later keeps its code; change it under Settings → Control code. Older firmware makes a new one at every start.</div>
-    </div>
-
-    <div class="card">
-      <h2>Now active</h2>
-      <div id="current" class="muted">No active tip</div>
-      <div class="bar"><div id="current-bar"></div></div>
-      <h2 style="margin-top:14px">Queue</h2>
-      <ul id="queue"><li class="muted">Empty</li></ul>
-      <div class="small-buttons" style="margin-top:10px">
-        <button id="btn-skip">Skip current</button>
-        <button id="btn-clear">Clear queue</button>
+  <div id="panels">
+    <section class="card panel" data-panel="toys" id="toy-card" hidden>
+      <div class="panel-head"><h2 id="toy-title">Toys</h2></div>
+      <div class="panel-body">
+        <ul id="toy-list"></ul>
+        <div id="toy-notice" role="alert"></div>
+        <div class="small-buttons">
+          <button id="toy-skip" hidden>Continue without missing toys</button>
+          <button id="toy-wait" hidden>Wait for reconnect</button>
+          <button id="toy-retry" hidden>Reconnect</button>
+          <button id="toy-restore" hidden>Restore skipped toys</button>
+          <a id="toy-settings-link">Manage toys</a>
+        </div>
+        <div id="toy-result" role="status"></div>
       </div>
-    </div>
+    </section>
 
-    <div class="card">
-      <h2>Tip goal</h2>
-      <div id="goal" class="muted">No goal set</div>
-      <div class="bar"><div id="goal-bar"></div></div>
-      <div class="small-buttons" style="margin-top:10px"><button id="btn-reset-goals">Reset goals</button></div>
-    </div>
+    <section class="card panel" data-panel="now">
+      <div class="panel-head"><h2>Now active</h2></div>
+      <div class="panel-body">
+        <div id="current" class="muted">No active tip</div>
+        <div class="bar"><div id="current-bar"></div></div>
+        <div class="small-buttons"><button id="btn-skip">Skip</button></div>
+      </div>
+    </section>
 
-    <div class="card">
-      <h2>Test tip</h2>
-      <p class="note">Choose an action or enter an amount. A test tip costs no tokens and can move the machine.</p>
-      <div id="test-tips" class="small-buttons"></div>
-      <form id="tip-form" style="margin-top:10px;display:flex;gap:8px">
-        <input id="tip-amount" type="number" min="1" placeholder="Tokens">
-        <button>Send test tip</button>
-      </form>
-    </div>
+    <section class="card panel" data-panel="queue">
+      <div class="panel-head"><h2>Queue</h2></div>
+      <div class="panel-body">
+        <ul id="queue"><li class="muted">Empty</li></ul>
+        <div class="small-buttons"><button id="btn-clear">Clear</button></div>
+      </div>
+    </section>
+
+    <section class="card panel" data-panel="sharing" id="sharing">
+      <div class="panel-head">
+        <h2>Viewer links</h2>
+        <button type="button" class="info" aria-label="About sharing a private link"></button>
+        <template>
+          <p><strong>Share a private link without router settings</strong></p>
+          <ol>
+            <li>Install <a href="https://developers.cloudflare.com/tunnel/downloads/" target="_blank" rel="noreferrer">cloudflared</a> once. On a Mac with Homebrew: <code>brew install cloudflared</code>.</li>
+            <li>In the extension, start OST Overlay.command (or <code>npm run overlay</code>) first.</li>
+            <li>Start the test tunnel here and wait for the temporary address. Only the viewer server becomes public.</li>
+            <li>In Settings, choose Control link as the reward of a tip action or goal.</li>
+            <li>Approve the tip here and send the copied link privately to the viewer.</li>
+          </ol>
+          <p>The first device that opens a link gets access, so only open it yourself for a test. The tunnel is free and Cloudflare does not guarantee that it is always available.</p>
+        </template>
+      </div>
+      <div class="panel-body">
+        <div class="heading">
+          <p id="share-state" role="status">Fetching status…</p>
+          <div class="small-buttons"><button id="share-toggle" disabled>Start test tunnel</button></div>
+        </div>
+        <div id="controls-card" hidden><ul id="control-list"></ul></div>
+      </div>
+    </section>
+
+    <section class="card panel" data-panel="live" id="viewer-live" hidden>
+      <div class="panel-head">
+        <h2>Live with the viewer</h2>
+        <button type="button" class="info" aria-label="About camera and sound" data-info="Camera and sound only reach a viewer during their turn."></button>
+      </div>
+      <div class="panel-body"></div>
+    </section>
+
+    <section class="card panel" data-panel="ossm">
+      <div class="panel-head"><h2>OSSM</h2></div>
+      <div class="panel-body">
+        <dl>
+          <dt>Connection</dt><dd id="m-conn">–</dd>
+          <dt>In control</dt><dd id="m-control">–</dd>
+          <dt>Mode</dt><dd id="m-engine">–</dd>
+          <dt>Pattern</dt><dd id="m-pattern">–</dd>
+          <dt>Calibration</dt><dd id="m-homing">–</dd>
+          <dt>Speed / depth / stroke</dt><dd id="m-values">–</dd>
+        </dl>
+        <div class="part">
+          <h3>Attachment <button type="button" class="info" aria-label="About the attachment" data-info="The picture on the machine that viewers with a control link see, and your OBS overlay when the attachment is on there. Add pictures in Settings → Viewer links."></button></h3>
+          <div id="attachment-row" role="group" aria-label="Attachment"></div>
+        </div>
+        <div class="part" id="panel-torque">
+          <h3>Torque <span id="torque-state" class="muted">Checking…</span> <button type="button" class="info" aria-label="About torque" data-info="Overrides the torque of all tips and goals for this session. You can only change it while paused, and it applies from the next OSSM action."></button></h3>
+          <form id="torque-form" class="small-buttons">
+            <select aria-label="Torque override" id="torque-mode">
+              <option value="inherit">Use tip and global settings</option>
+              <option value="on">Always on</option><option value="off">Always off</option>
+            </select>
+            <label id="torque-level" hidden>Force % <input type="number" id="torque-force" min="5" max="100" required></label>
+            <button id="torque-apply">Apply</button>
+          </form>
+          <p id="torque-feedback" role="status"></p>
+        </div>
+        <div class="part">
+          <h3>Control code <button type="button" class="info" aria-label="About the control code" data-info="The six digits that give OST control over the OSSM. Firmware 2.2.0 and later keeps its code; change it under Settings → Control code. Older firmware makes a new one at every start."></button></h3>
+          <form id="code-form" class="small-buttons">
+            <input id="code" inputmode="numeric" maxlength="6" placeholder="6 digits" aria-label="Control code" autocomplete="off">
+            <button>Set code</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section class="card panel" data-panel="machine" id="machine-card">
+      <div class="panel-head">
+        <h2>OSSM live</h2>
+        <button type="button" class="info" aria-label="About the live view" data-info="Moves along with your OSSM, with the attachment and the motor you chose in Settings → Viewer links. Drag Min or Max on the machine to propose another depth range: it changes after Apply. Open Comfort limits to change how deep, far and fast it may go."></button>
+      </div>
+      <div class="panel-body" id="machine-live"></div>
+    </section>
+
+    <section class="card panel" data-panel="goal">
+      <div class="panel-head"><h2>Tip goal</h2></div>
+      <div class="panel-body">
+        <div id="goal" class="muted">No goal set</div>
+        <div class="bar"><div id="goal-bar"></div></div>
+        <div class="small-buttons"><button id="btn-reset-goals">Reset goals</button></div>
+      </div>
+    </section>
+
+    <section class="card panel" data-panel="test">
+      <div class="panel-head">
+        <h2>Test tip</h2>
+        <button type="button" class="info" aria-label="About test tips" data-info="Works like a real tip from a viewer, but costs no tokens. Choose an action or enter an amount."></button>
+      </div>
+      <div class="panel-body">
+        <p class="note">Can move the machine.</p>
+        <div id="test-tips" class="small-buttons"></div>
+        <form id="tip-form" class="small-buttons">
+          <input id="tip-amount" type="number" min="1" placeholder="Tokens" aria-label="Tokens">
+          <button>Send</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="card panel" data-panel="tips">
+      <div class="panel-head"><h2>Incoming tips</h2></div>
+      <div class="panel-body"><ul id="tips"><li class="muted">No tips yet</li></ul></div>
+    </section>
+
+    <section class="card panel" data-panel="sites" id="feed-card">
+      <div class="panel-head"><h2>Sites</h2></div>
+      <div class="panel-body">
+        <ul id="sources"><li class="muted">Loading…</li></ul>
+        <a id="sites-settings-link" href="settings.html">Set up sites</a>
+      </div>
+    </section>
+
+    <section class="card panel" data-panel="show">
+      <div class="panel-head"><h2>This show</h2></div>
+      <div class="panel-body" id="show-overview"></div>
+    </section>
+
+    <section class="card panel" data-panel="scenes">
+      <div class="panel-head">
+        <h2>OBS scenes</h2>
+        <button type="button" class="info" aria-label="About the scene buttons" data-info="One click switches the scene in OBS, and it stays there. Set it up once in Settings → OBS overlay → Scenes."></button>
+      </div>
+      <div class="panel-body" id="scene-buttons"></div>
+    </section>
+
+    <section class="card panel" data-panel="log">
+      <div class="panel-head"><h2>Activity log</h2></div>
+      <div class="panel-body"><ul id="log"></ul></div>
+    </section>
   </div>
-
-  <section class="card" id="feed-card">
-    <div class="feed-head">
-      <h2>Sites</h2>
-      <a id="sites-settings-link" href="settings.html">Set up sites</a>
-    </div>
-    <ul id="sources"><li class="muted">Loading…</li></ul>
-    <h2 style="margin-top:14px">Incoming tips</h2>
-    <ul id="tips"><li class="muted">No tips yet</li></ul>
-  </section>
-
-  <section class="card">
-    <h2>OBS overlay</h2>
-    <div id="obs-source"></div>
-  </section>
-  <div class="card">
-    <h2>Activity log</h2>
-    <ul id="log"></ul>
-  </div>
+  <div id="add-panels" class="card" hidden></div>
 </main>
 <dialog id="start-dialog" class="card" aria-labelledby="start-dialog-title" aria-describedby="start-dialog-message">
   <form method="dialog">
@@ -228,13 +321,29 @@
 </dialog>
 <script type="module">
   import { connect, post, token, escapeHtml } from './client.js';
+  import { setupMachinePanel } from './machine-panel.js';
   import { formatMessage } from './messages.js';
+  import { setupAttachmentRow } from './attachment-row.js';
+  import { setupLayouts } from './layout-switcher.js';
+  import { setupQueue } from './queue-list.js';
+  import { setupSceneButtons } from './scene-buttons.js';
+  import { setupShowOverview } from './show-overview.js';
+  import { setupViewerLive } from './viewer-live.js';
 
   const $ = (id) => document.getElementById(id);
   $('settings-link').href = `settings.html#token=${encodeURIComponent(token)}`;
 
   const setConn = (text) => { $('conn').textContent = text; };
   setConn(token ? 'Connecting…' : 'Token missing: open the link the app shows');
+
+  const load = async (path) => {
+    const response = await fetch(`/api/${path}`, { headers: { 'x-token': token } });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  };
+  const { status: panelStatus, sync: syncLayouts } = setupLayouts({
+    root: $('panels'), bar: $('layout-bar'), adding: $('add-panels'), button: $('edit-dashboard'), load: () => load('layouts'), post, problem: (message) => addLog('error', message),
+  });
 
   // Placeholders until the first snapshot arrives.
   function showEmpty() {
@@ -267,7 +376,7 @@
       const count = src.tips ? formatMessage(src.tips === 1 ? '1 tip · {tokens} tokens · last {time}' : '{tips} tips · {tokens} tokens · last {time}', { tips: src.tips, tokens: src.tokens, time: src.lastAt ? clock(src.lastAt) : '–' }) : 'no tips yet';
       return `<li><span class="dot ${kind}" aria-hidden="true"></span><strong>${escapeHtml(siteName(src.site))}</strong>`
         + `<span class="detail">${escapeHtml(detail + error)}</span><span class="count">${escapeHtml(count)}</span></li>`;
-    }).join('') : '<li class="muted">No site switched on: only test tips. Switch on your sites under Settings → Sites.</li>';
+    }).join('') : '<li class="muted">No site switched on: only test tips.</li>';
     if ($('sources').dataset.html !== html) {
       $('sources').dataset.html = html;
       $('sources').innerHTML = html;
@@ -350,7 +459,7 @@
   $('tip-form').onsubmit = (e) => { e.preventDefault(); action('tip', { tokens: Number($('tip-amount').value), user: 'test' }); };
   // Space = pause, Escape = stop
   addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT') return;
+    if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return; // never while typing
     if (e.code === 'Space' && !startDialog.open) { e.preventDefault(); action('pause'); }
     if (e.code === 'Escape') action('stop');
   });
@@ -370,6 +479,7 @@
     const skipped = r?.skipServer || r?.skipped.length;
     $('toy-card').dataset.blocked = blocked;
     $('toy-title').textContent = r ? 'Intiface / Buttplug · ' + (t.connected ? 'Connected' : 'Offline') : 'XToys · Webhooks';
+    panelStatus('toys', blocked ? 'needs your attention' : `${t.devices.length || t.webhooks.length}`, blocked, blocked);
     const rows = [];
     function row(name, state, active) {
       const item = document.createElement('li');
@@ -438,7 +548,40 @@
       $('torque-feedback').textContent = 'Session preference saved.';
     } catch (error) { $('torque-feedback').textContent = error.message; }
   };
+  const renderLive = setupViewerLive({ post });
+  const renderQueue = setupQueue({ root: $('queue'), post, problem: (message) => addLog('error', message) });
+  const renderShow = setupShowOverview({ root: $('show-overview'), post, siteName, loadShows: () => load('shows') });
+  const renderScenes = setupSceneButtons({ root: $('scene-buttons'), post, problem: (message) => addLog('error', message) });
+  const live = setupMachinePanel({ root: $('machine-live'), post });
+  const renderAttachments = setupAttachmentRow({ shown: live.attachment, root: $('attachment-row'), post, problem: (message) => addLog('error', message) });
+  /** What a minimised panel still tells. */
+  function showStatuses(s) {
+    const m = s.machine;
+    const waiting = (s.controls ?? []).filter((c) => c.status === 'pending').length;
+    const open = (s.controls ?? []).filter((c) => ['ready', 'active'].includes(c.status)).length;
+    const turn = (s.controls ?? []).find((c) => c.status === 'active');
+    const sites = s.sources ?? [];
+    const broken = sites.filter((src) => SOURCE_STATES[src.state]?.[0] !== 'ok').length;
+    panelStatus('now', s.current ? `${s.current.name} · ${s.current.remaining}s` : 'none');
+    panelStatus('queue', String(s.queue.length));
+    panelStatus('sharing', waiting ? `${waiting} waiting for approval` : open ? `${open} open` : '', waiting > 0, waiting > 0);
+    panelStatus('live', turn ? turn.user : '');
+    panelStatus('ossm', m.fault ? 'fault' : !m.connected ? 'offline' : m.inControl ? ENGINE[m.engine] ?? 'connected' : 'no control', s.toys?.route !== 'toys' && (Boolean(m.fault) || !m.inControl));
+    panelStatus('machine', m.connected ? ENGINE[m.engine] ?? '' : 'offline');
+    panelStatus('goal', !s.goal ? 'none' : s.goal.done ? 'reached' : `${Math.floor(s.goal.progress)} / ${s.goal.target}`);
+    panelStatus('scenes', s.obs?.canSwitch ? s.obs.scene : 'not connected');
+    const tip = s.recentTips?.[0];
+    panelStatus('tips', tip ? `${tip.user} · ${tip.tokens}` : 'none');
+    panelStatus('sites', broken ? `${broken} not connected` : sites.length ? `${sites.length} connected` : 'none', broken > 0);
+  }
   function render(s) {
+    renderLive(s);
+    $('machine-card').hidden = s.toys?.route === 'toys';
+    live.render(s);
+    renderAttachments(s.attachments);
+    renderShow(s);
+    renderScenes(s.obs);
+    syncLayouts(s.layoutsVersion);
     const torque = s.torque;
     $('panel-torque').hidden = !torque || s.toys?.route === 'toys';
     if (torque) {
@@ -480,9 +623,7 @@
     $('current').textContent = s.current ? `${s.current.name} – ${s.current.remaining}s (${s.current.user}, ${s.current.site})` : 'No active tip';
     $('current-bar').style.width = s.current ? `${100 * (1 - s.current.remaining / Math.max(1, s.current.total))}%` : '0';
     renderControls(s.controls ?? []);
-    $('queue').innerHTML = s.queue.length
-      ? s.queue.map((q) => `<li>${q.control ? '🎮 ' : ''}${escapeHtml(q.name)} <span class="muted">${q.seconds}s · ${escapeHtml(q.user)} · ${escapeHtml(q.site)}</span></li>`).join('')
-      : `<li class="muted">Empty</li>`;
+    renderQueue(s.queue);
 
     if (s.goal) {
       $('goal').textContent = s.goal.done ? s.goal.name : `${s.goal.name}: ${Math.floor(s.goal.progress)} / ${s.goal.target}`;
@@ -492,6 +633,7 @@
       $('goal-bar').style.width = '0';
     }
     renderTips(s.recentTips ?? []);
+    showStatuses(s);
 
     const buttons = s.tipMenu.map((i) => `<button data-tokens="${i.min}">${escapeHtml(i.name)} (${i.min})</button>`).join('');
     if ($('test-tips').dataset.html !== buttons) {
@@ -560,10 +702,12 @@
     li.textContent = `${new Date(at).toLocaleTimeString('en')} ${message}`;
     $('log').prepend(li);
     while ($('log').children.length > 200) $('log').lastChild.remove();
+    if (level === 'error') panelStatus('log', message, true);
   }
 
   connect({
     snapshot: render,
+    motion: live.motion,
     log: (l) => addLog(l.level, l.message, l.at),
     offline: () => setConn('Tip Control app offline'),
   });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tokenRange } from '../public/overlay-amounts.js';
+import { previewSnapshot, tokenRange } from '../public/overlay-amounts.js';
 import { DEFAULT_SITE_TOKEN_VALUES, validateSettings } from '../src/settings.js';
 
 test('token menu ranges match the engine rounding for default and custom site factors', () => {
@@ -29,4 +29,20 @@ test('overlay amount mode is saved and defaults to points for older settings', (
     assert.equal(settings.overlay.amountMode, amountMode === 'tokens' || amountMode === 'hidden' ? amountMode : 'points');
     assert.equal(settings.overlay.showMenu, true);
   }
+});
+
+test('the preview follows the overlay options being edited, with examples only where nothing is live', () => {
+  const overlay = { side: 'right', amountMode: 'tokens' };
+  const live = {
+    overlay: { side: 'left' }, overlayTokenValues: { chaturbate: 2 },
+    recentTips: [{ id: 1, user: 'alice' }], tipMenu: [{ name: 'Gentle', min: 10, max: 24 }],
+  };
+  const shown = previewSnapshot({ ...live, current: { name: 'Now' }, goal: { name: 'Goal' } }, { overlay, site: 'chaturbate' });
+  assert.deepEqual(shown, { ...live, overlay, current: { name: 'Now' }, goal: { name: 'Goal' } });
+  assert.equal(live.overlay.side, 'left');
+
+  const empty = previewSnapshot({ ...live, recentTips: [], tipMenu: [], current: null, goal: null }, { overlay, site: 'chaturbate' });
+  assert.equal(empty.recentTips[0].points, 50);
+  assert.equal(empty.recentTips[0].site, 'chaturbate');
+  assert.deepEqual([empty.tipMenu.length, Boolean(empty.current), Boolean(empty.goal)], [1, true, true]);
 });

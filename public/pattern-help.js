@@ -40,7 +40,8 @@
         const positions = points.map(([, y]) => Math.max(0, Math.min(1, (36 - y) / 36)) * 144 + 38);
         carriage.setAttribute('cx', positions[0]);
         rod.setAttribute('width', positions[0] - 30);
-        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        // Also with less motion set on the computer: it only plays while this preview is open
+        {
           const animation = document.createElementNS(ns, 'animate');
           animation.setAttribute('attributeName', 'cx');
           animation.setAttribute('values', [...positions, positions.at(-1)].join(';'));
@@ -61,7 +62,7 @@
         const axis = document.createElement('small');
         axis.textContent = '0 – 5 s · Higher means deeper';
         svg.after(axis);
-        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        {
           const circle = document.createElementNS(svg.namespaceURI, 'circle');
           circle.setAttribute('r', '2.5');
           circle.setAttribute('fill', 'currentColor');

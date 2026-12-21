@@ -1,61 +1,5 @@
-import { token, overlayUrl, overlayWindowUrl } from './client.js';
-
-const source = document.getElementById('obs-source');
-source.innerHTML = `
-  <label for="obs-url">URL for OBS · Browser source</label>
-  <p>In OBS, add a source of the type <strong>Browser</strong>. Paste the full URL and set the size to <strong>1920 × 1080</strong>.</p>
-  <label id="obs-site-label" hidden>Site for token amounts <select id="obs-site"></select></label>
-  <div class="small-buttons">
-    <textarea id="obs-url" readonly rows="2" spellcheck="false" aria-describedby="obs-note"></textarea>
-    <button class="primary" id="obs-copy">Copy OBS URL</button>
-  </div>
-  <p id="obs-note">Private · This URL contains your access code. Never share it with viewers.</p>
-  <span role="status" id="obs-feedback"></span>`;
-const field = document.getElementById('obs-url');
-const copy = document.getElementById('obs-copy');
-const feedback = document.getElementById('obs-feedback');
-const siteSelect = document.getElementById('obs-site');
-const windowUrl = overlayWindowUrl();
-let windowLink;
-if (windowUrl) {
-  const note = document.createElement('p');
-  note.className = 'hint';
-  note.innerHTML = 'For an OBS Browser source, start the OST overlay helper with <code>npm run overlay</code> or <strong>OST Overlay.command</strong>. For OBS Window Capture, <a target="_blank" rel="noopener">open the overlay in a window</a> and add a green Chroma Key filter.';
-  windowLink = note.querySelector('a');
-  source.append(note);
-}
-
-function updateObsUrl() {
-  const site = siteSelect.value;
-  field.value = token ? overlayUrl(site) : 'Open the panel via the link from the terminal.';
-  if (windowLink) windowLink.href = overlayWindowUrl(site);
-  feedback.textContent = '';
-}
-
-export function setOverlaySites(sites) {
-  const selected = siteSelect.value;
-  const labels = { chaturbate: 'Chaturbate', stripchat: 'Stripchat', bongacams: 'BongaCams', cam4: 'CAM4', myfreecams: 'MyFreeCams' };
-  siteSelect.replaceChildren(new Option('Shared overlay', ''), ...sites.map((site) => new Option(labels[site] ?? site, site)));
-  siteSelect.value = sites.includes(selected) ? selected : '';
-  document.getElementById('obs-site-label').hidden = !sites.length;
-  updateObsUrl();
-}
-
-addEventListener('storage', event => { if (event.key === 'ost.helperPort') updateObsUrl(); });
-siteSelect.onchange = updateObsUrl;
-updateObsUrl();
-field.onclick = () => field.select();
-copy.disabled = !token;
-copy.onclick = async () => {
-  try {
-    await navigator.clipboard.writeText(field.value);
-    feedback.textContent = 'Copied. Paste the URL into OBS.';
-  } catch {
-    field.focus();
-    field.select();
-    feedback.textContent = 'The URL is selected. Copy with ⌘C or Ctrl+C.';
-  }
-};
+// Every page: ⓘ explanations and the help texts of buttons.
+import { setupInfo } from './info.js';
 
 // Help texts shown after hovering a button for two seconds.
 const descriptions = {
@@ -63,6 +7,9 @@ const descriptions = {
   'btn-stop': 'Turns the motor off. On the next start the machine calibrates again. Shortcut outside input fields: Esc.',
   'btn-resume': 'Opens the confirmation to start or resume. During calibration the OSSM moves.',
   'btn-skip': 'Skips the current action. A viewer turn moves to the end of the queue with its remaining time.',
+  'page-backup': 'Switch between shows, and save your settings to a file.',
+  'page-forward': 'Pass tips on to other programs, such as Streamer.bot for lights or chat messages.',
+  'edit-dashboard': 'Move and resize the panels and manage layouts. Done keeps everything in place.',
   'btn-clear': 'Removes waiting actions after confirmation.',
   'btn-reset-goals': 'Resets the progress of the tip goals to zero after confirmation.',
   'obs-copy': 'Copies the full private link for the URL field of your OBS browser source.',
@@ -70,8 +17,8 @@ const descriptions = {
   back: 'Go back to the controls. Save your changes first.',
   save: 'Saves all categories together. The changes take effect immediately.',
   reset: 'Discards all changes since the last save after confirmation.',
-  'add-item': 'Add a new token range for a pattern or viewer turn.',
-  'add-goal': 'Add another tip goal, optionally with a reward.',
+  'add-item': 'Add an action or a control link for a range of points.',
+  'add-goal': 'Add a points goal or a tip range, with a reward in steps.',
   'depth-select-min': 'Selects the minimum depth. During an active depth test the OSSM moves to this point.',
   'depth-select-max': 'Selects the maximum depth. During an active depth test the OSSM moves to this point.',
   'control-approve': 'Creates a private link and puts the viewer in the queue.',
@@ -80,14 +27,17 @@ const descriptions = {
   'page-toys': 'Connect your OSSM and toys and choose which devices respond to tips.',
   'page-comfort': 'Limit speed, depth and stroke. The live depth test is here too.',
   'page-behavior': 'Choose how the OSSM reacts to pauses and an empty queue.',
-  'page-tips': 'Link token amounts to patterns, duration and viewer control.',
-  'page-goals': 'Set a goal amount and an optional reward.',
-  'page-links': 'Choose who may take control, which patterns are available and how long links stay valid.',
+  'page-tips': 'Link tip amounts to steps with movements and toys, or to a control link.',
+  'page-goals': 'Set a points goal or a tip range, and build the reward from steps.',
+  'page-links': 'Choose what a viewer with a link can do: modes, speed, range, toy patterns, camera, sound and chat.',
   'page-sites': 'Connect tip sources and set token values for each site.',
-  'page-overlay': 'Copy the OBS URL and choose which information appears on screen.',
+  'page-overlay': 'Choose a style, arrange the elements of your overlay and copy the OBS URL.',
 };
 
+setupInfo();
+
 function describe(button) {
+  if (button.matches('.info')) return undefined;
   if (button.id === 'share-toggle') return button.classList.contains('primary')
     ? 'Make the viewer server temporarily reachable via Cloudflare. Your panel stays local.'
     : 'Close the temporary connection and revoke all approved viewer links.';

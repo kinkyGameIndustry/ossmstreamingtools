@@ -5,9 +5,9 @@ import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const MAX_FRAME = 64 * 1024;
+const MAX_FRAME = 256 * 1024; // the overlay helper relays camera pictures with sound
 
-export function acceptUpgrade(req, socket) {
+export function acceptUpgrade(req, socket, maxFrame = MAX_FRAME) {
   const key = req.headers['sec-websocket-key'];
   if (!key || String(req.headers.upgrade).toLowerCase() !== 'websocket') {
     socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
@@ -19,12 +19,13 @@ export function acceptUpgrade(req, socket) {
       `Sec-WebSocket-Accept: ${accept}\r\n\r\n`,
   );
   socket.setNoDelay(true);
-  return new WsConnection(socket);
+  return new WsConnection(socket, maxFrame);
 }
 
 export class WsConnection extends EventEmitter {
-  constructor(socket) {
+  constructor(socket, maxFrame) {
     super();
+    this.maxFrame = maxFrame;
     this.socket = socket;
     this.buffer = Buffer.alloc(0);
     this.open = true;
@@ -36,7 +37,7 @@ export class WsConnection extends EventEmitter {
   onData(chunk) {
     this.buffer = Buffer.concat([this.buffer, chunk]);
     for (;;) {
-      const frame = parseFrame(this.buffer);
+      const frame = parseFrame(this.buffer, this.maxFrame);
       if (!frame) return;
       if (frame.error) {
         this.close(1009);
@@ -98,7 +99,7 @@ export class WsConnection extends EventEmitter {
   }
 }
 
-function parseFrame(buf) {
+function parseFrame(buf, maxFrame) {
   if (buf.length < 2) return null;
   const opcode = buf[0] & 0x0f;
   const masked = (buf[1] & 0x80) !== 0;
@@ -113,7 +114,7 @@ function parseFrame(buf) {
     len = Number(buf.readBigUInt64BE(2));
     offset = 10;
   }
-  if (len > MAX_FRAME) return { error: true };
+  if (len > maxFrame) return { error: true };
   const maskOffset = offset;
   if (masked) offset += 4;
   if (buf.length < offset + len) return null;

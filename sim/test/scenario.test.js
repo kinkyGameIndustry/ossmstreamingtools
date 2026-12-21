@@ -412,11 +412,12 @@ test('a tipper buys control, opens the one-time link and drives the machine with
   const page = await fetch(`${REMOTE}${path}`);
   assert.equal(page.status, 200);
   assert.match(page.headers.get('content-security-policy'), /default-src 'none'/);
-  // Message formatter and pattern help inlined as one classic script
+  // Message formatter and machine drawing inlined as one classic script
   const html = await page.text();
   assert.match(html, /function formatMessage/);
+  assert.match(html, /function createMachine/);
   assert.match(html, /Choose what the machine does/);
-  assert.doesNotMatch(html, /__MESSAGES__|__PATTERN_HELP__|^\s*(import|export) /m);
+  assert.doesNotMatch(html, /__MESSAGES__|__MACHINE_VIEW__|__RAIL__|__HOUSING__|^\s*(import|export) /m);
 
   // First device gets it, a second device does not
   const claim = await post(`${REMOTE}${path}/claim`, {});

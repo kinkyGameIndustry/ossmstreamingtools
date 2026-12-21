@@ -106,10 +106,12 @@ const isOverlay = location.pathname.endsWith('/overlay.html');
 
 function adjustPage() {
   // Settings open next to the control room, which must stay open
-  const settings = document.getElementById('settings-link');
-  if (settings) settings.target = '_blank';
-  const toys = document.getElementById('toy-settings-link');
-  if (toys) toys.target = '_blank';
+  if (isControlRoom) {
+    document.addEventListener('click', (event) => {
+      const link = event.target.closest?.('a[href^="settings.html"]');
+      if (link) link.target = '_blank';
+    }, true);
+  }
   const back = document.getElementById('back');
   if (back) {
     back.textContent = '← Control room';
@@ -120,7 +122,7 @@ function adjustPage() {
     };
   }
   // The overlay window is captured in OBS: a green background for its Chroma Key filter
-  if (isOverlay) document.documentElement.style.background = document.body.style.background = '#00ff00';
+  if (isOverlay && !params.has('preview')) document.documentElement.style.background = document.body.style.background = '#00ff00';
   if (!isControlRoom && !isOverlay) watchHost();
 }
 

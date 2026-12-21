@@ -1,0 +1,11 @@
+/* Also placed in the viewer page: the colors fall back for its own names. */
+button.info { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 1.5px solid currentColor; border-radius: 50%; background: none; color: var(--muted); font: italic 700 13px/1 Georgia, serif; text-transform: none; letter-spacing: 0; vertical-align: middle; cursor: help; opacity: .8; box-shadow: none; position: relative; }
+button.info::before { content: 'i'; }
+button.info::after { content: ''; position: absolute; inset: -9px; } /* large enough for a finger */
+button.info:is(:hover, :focus-visible, [aria-describedby]) { color: var(--accent); opacity: 1; background: none; box-shadow: none; }
+#info-tip { position: fixed; inset: auto; margin: 0; width: max-content; max-width: min(340px, calc(100vw - 20px)); max-height: calc(100vh - 20px); overflow: auto; box-sizing: border-box; padding: 12px 14px; border: 1px solid #ffffff30; border-radius: 10px; background: #192237; color: #fff; box-shadow: 0 6px 24px #10162c55; font: 400 14px/1.45 system-ui, sans-serif; letter-spacing: normal; text-align: left; text-transform: none; white-space: normal; overflow-wrap: anywhere; cursor: auto; }
+#info-tip :is(p, ol, ul) { margin: 0 0 8px; color: inherit; font-size: inherit; } #info-tip > :last-child { margin-bottom: 0; }
+#info-tip :is(ol, ul) { display: block; padding-left: 20px; list-style: revert; } #info-tip li { margin: 4px 0; }
+#info-tip a { color: #c9c1ff; } #info-tip code { font-size: 13px; }
+.with-info { display: flex; align-items: center; gap: 8px; min-width: 0; } .with-info > :first-child { min-width: 0; }
+:is(h2, h3, legend) > button.info { margin-left: 4px; }

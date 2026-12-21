@@ -12,6 +12,10 @@ const groups = [
   ['Stream', [
     ['sites', 'Sites', 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18'],
     ['overlay', 'OBS overlay', 'M3 4h18v13H3zM12 17v3m-4 0h8'],
+    ['forward', 'Other programs', 'M4 12h14m-5-5 5 5-5 5M21 5v14'],
+  ]],
+  ['Your settings', [
+    ['backup', 'Shows & backup', 'M12 3v11m-4-4 4 4 4-4M4 15v5h16v-5'],
   ]],
   ['OSSM maintenance', [
     ['code', 'Control code', 'M8 11V7a4 4 0 0 1 8 0v4M5 11h14v10H5zM12 15v2'],
@@ -83,8 +87,14 @@ export function setupNavigation(stopPreview) {
       select('tips');
       const index = Number(message.match(/(?:row|line|item) (\d+)/i)?.[1]) - 1;
       const item = document.getElementById('menu').children[index];
-      if (item) { item.open = true; item.scrollIntoView({ block: 'center' }); }
-    } else if (/^Goal/i.test(message)) select('goals');
+      item?.scrollIntoView({ block: 'center' });
+    } else if (/^Goal/i.test(message)) {
+      select('goals');
+      document.getElementById('goals').children[Number(message.match(/\d+/)?.[0]) - 1]?.scrollIntoView({ block: 'center' });
+    } else if (/^Show/i.test(message)) select('backup');
+    else if (/^(Attachment|Viewer links)/i.test(message)) select('links');
+    else if (/^OBS overlay/i.test(message)) select('overlay');
+    else if (/^Other programs/i.test(message)) select('forward');
     else if (/^Idle pattern/i.test(message)) select('behavior');
     else if (/^Comfort/i.test(message)) select('comfort');
     else if (/^Connection:.*(Events API|room name)/i.test(message)) select('sites');

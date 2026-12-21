@@ -29,10 +29,12 @@ test('toy viewer has a private lease, limited intensity and no OSSM commands', a
   assert.equal(call('input', { secret: 'wrong', speed: 1 }).status, 403);
   const view = call('poll', { secret }).body.view;
   assert.equal(view.toyControl, true);
-  assert.equal(view.max.speed, 0.2);
+  // Saved before toys had their own maximum: the viewer's speed limit still applies
+  assert.equal(grant.toys[0].max, app.engine.remote.maxValues().speed);
+  assert.deepEqual(view.toys, [{ name: 'Default toy', level: 0, pattern: 'Steady' }]);
   assert.deepEqual(view.patterns, []);
   assert.equal(call('input', { secret, mode: 'manual' }).status, 409);
-  assert.equal(call('input', { secret, speed: 1 }).status, 200);
+  assert.equal(call('input', { secret, toys: { 0: { level: 1 } } }).status, 200);
   await new Promise(resolve => setTimeout(resolve, 320));
   assert.equal(sent.at(-1), 20);
   assert.equal(app.engine.current.grant, grant);

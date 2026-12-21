@@ -6,6 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <style>
+  /*__FONTS__*/
+  /*__INFO_CSS__*/
   :root {
     color-scheme: dark;
     --bg: #0f0c17; --card: #1a1526; --text: #f4f1fb; --muted: #a59cc0; --line: #2d2640;
@@ -13,12 +15,18 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 560px; margin: 0 auto; padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); display: grid; gap: 14px; }
+  main { max-width: 820px; margin: 0 auto; padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); display: grid; gap: 14px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
   h1 { font-size: 20px; margin: 0; }
   .muted { color: var(--muted); }
   #status { display: flex; align-items: center; gap: 10px; }
   #dot { width: 12px; height: 12px; border-radius: 50%; background: var(--muted); flex: none; }
+  #place { margin-top: 12px; }
+  #place ol { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0 0 10px; }
+  #place li { flex: 1 1 0; max-width: 110px; min-width: 0; height: 30px; display: grid; place-items: center; border-radius: 9px; background: var(--line); color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; }
+  #place li.now { background: color-mix(in srgb, var(--accent-2) 45%, var(--line)); color: var(--text); }
+  #place li.you { background: linear-gradient(90deg, var(--accent-2), var(--accent)); color: #fff; font-weight: 700; min-width: 48px; }
+  #place strong { font-size: 24px; line-height: 1.2; } #place p { margin: 2px 0 0; color: var(--muted); }
   #timer { font: 700 56px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: center; margin: 6px 0 2px; }
   .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
   .bar > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent-2), var(--accent)); transition: width .5s linear; }
@@ -32,64 +40,189 @@
   #scale { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   #stage-hint { font-size: 14px; margin-top: 10px; }
   #stage-hint.manual { color: var(--text); }
-  #patterns button.mode-manual { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  #manual-mode .small { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px; margin-bottom: 8px; }
+  #manual-mode .on { border-color: var(--accent); background: #2a1330; }
+  #manual-mode button:disabled { opacity: .45; cursor: default; }
+  #message:empty, #stage-hint:empty, #speed-note:empty, #media-note:empty { display: none; }
+  #modes { border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; background: var(--bg); }
+  #modes[open] { padding-bottom: 12px; }
+  #modes summary { display: flex; align-items: center; gap: 10px; padding: 12px 0; cursor: pointer; list-style: none; }
+  #modes summary::-webkit-details-marker { display: none; }
+  #modes summary strong { flex: 1; text-align: right; overflow-wrap: anywhere; }
+  #modes summary::after { content: ''; width: 8px; height: 8px; flex: none; margin: 0 4px 4px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  #modes[open] summary::after { transform: rotate(225deg); margin: 4px 4px 0; }
   h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 10px; }
-  #patterns { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  #patterns { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: 8px; }
+  @media (min-width: 560px) { #patterns { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); } }
   #patterns button { font: 600 15px/1.3 system-ui; overflow-wrap: anywhere; padding: 14px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--text); cursor: pointer; }
-  #patterns button.on { border-color: var(--accent); background: rgba(255, 79, 163, .15); }
+  #patterns button.on { border-color: var(--accent); background: #2a1330; }
   #patterns button:disabled { opacity: .45; cursor: default; }
-  .pattern-option { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
-  #patterns .pattern-info { padding: 4px 8px; color: var(--muted); font-weight: normal; }
-  .pattern-tip { position: fixed; inset: auto; margin: 0; width: min(280px, 100vw - 24px); padding: 14px; border: 1px solid var(--line); background: var(--card); border-radius: 14px; box-shadow: 0 10px 36px #10162c42; font-size: 14px; color: var(--text); pointer-events: none; display: none; }
-  .pattern-tip:popover-open { display: grid; gap: 7px; }
-  .pattern-tip small { color: var(--muted); font-size: 12px; }
-  .pattern-tip svg { width: 100%; color: var(--accent); background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 20%), var(--bg); border-radius: 7px; }
-  .pattern-info[aria-expanded=true] { border-color: var(--accent); color: var(--accent); }
+  #machine { background: #111113; border-radius: 12px; padding: 12px; }
+  #wave { display: block; width: 100%; height: 72px; margin-top: 10px; }
+  #patterns .pattern-card { display: flex; flex-direction: column; align-items: stretch; text-align: left; background: #111113; padding: 10px 12px; }
+  .pattern-card small { display: block; color: var(--muted); font-weight: 400; font-size: 13px; margin: 2px 0 8px; }
+  .pattern-card .machine-view { flex: none; margin-top: auto; }
+  .trace { position: relative; flex: none; height: 34px; margin-top: 8px; color: var(--accent-2); }
+  .trace svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .trace i { position: absolute; left: 0; top: 0; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px var(--accent); }
   #speeds { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .slider { display: grid; grid-template-columns: 6em 1fr 3.5em; gap: 10px; align-items: center; margin: 12px 0; }
   .slider output { text-align: right; font-variant-numeric: tabular-nums; }
   input[type=range] { width: 100%; accent-color: var(--accent); height: 32px; }
-  .hidden { display: none !important; }
+  [hidden], .hidden { display: none !important; }
+  main { grid-template-columns: minmax(0, 1fr); }
+  #cams { display: grid; gap: 10px; }
+  #peer { display: block; width: 100%; max-height: 70vh; object-fit: contain; background: #111113; border-radius: 12px; }
+  #peer-off { display: grid; place-items: center; aspect-ratio: 16/9; max-height: 320px; width: 100%; border-radius: 12px; background: #111113; color: var(--muted); text-align: center; padding: 16px; }
+  #own video { display: block; width: 100%; max-width: 220px; border-radius: 10px; background: #111113; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .small { font: 600 14px/1.3 system-ui; padding: 9px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); cursor: pointer; }
+  .small[aria-pressed=true] { border-color: var(--accent); background: #2a1330; }
+  #toy-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; }
+  .toy { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #111113; min-width: 0; }
+  .toy.on { border-color: var(--accent); }
+  .toy-head { display: flex; align-items: center; gap: 10px; }
+  .toy-head strong { flex: 1; overflow-wrap: anywhere; }
+  .rhythms { display: flex; flex-wrap: wrap; gap: 6px; }
+  .rhythms .small { flex: 1 0 auto; justify-items: center; display: grid; gap: 4px; padding: 6px 10px; font-size: 13px; }
+  .rhythms svg { width: 58px; height: 14px; color: var(--accent-2); overflow: visible; }
+  #chat ul { list-style: none; margin: 0 0 10px; padding: 0; max-height: 260px; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+  #chat li { max-width: 80%; padding: 7px 12px; border-radius: 12px; background: #2a2340; overflow-wrap: anywhere; align-self: flex-start; }
+  #chat li.viewer { align-self: flex-end; background: #4a1c3d; }
+  #chat form { display: flex; gap: 8px; }
+  #chat input { flex: 1; min-width: 0; font: 16px system-ui; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  .problem { color: var(--warn); font-size: 14px; margin: 8px 0 0; } .problem:empty { display: none; }
   #message { font-size: 15px; }
   .end { text-align: center; padding: 28px 16px; }
+  .column { display: grid; gap: 14px; align-content: start; grid-template-columns: minmax(0, 1fr); }
+  .column:not(:has(> .card:not([hidden], .hidden))) { display: none; }
+  /* The viewer's own camera sits in the corner of the performer's picture */
+  #cams { position: relative; }
+  #cams > :not([hidden]) ~ #own { position: absolute; right: 10px; bottom: 10px; width: 24%; max-width: 200px; }
+  #own video { border: 2px solid #ffffff59; }
+  @media (min-width: 1000px) {
+    /* A turn fills the screen: what you see on the left, what you do on the right */
+    main.turn { max-width: 1900px; padding: 16px 24px 24px; gap: 16px; align-items: start;
+      grid-template-columns: minmax(0, 1.5fr) minmax(400px, 1fr); grid-template-rows: auto auto 1fr; }
+    .turn .column { gap: 16px; }
+    .turn #state { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; align-items: center; padding: 12px 16px; }
+    .turn #place { grid-column: 1 / -1; }
+    .turn #timer { grid-column: 2; grid-row: 1 / 3; margin: 0; font-size: 44px; }
+    .turn #timer-bar { grid-column: 1 / -1; margin-top: 10px; }
+    .turn #see { grid-column: 1; grid-row: 2 / 4; }
+    .turn :is(#do, #talk) { grid-column: 2; }
+    /* Camera and machine share the height of the screen, the camera gets the most */
+    .turn #peer { max-height: max(260px, calc(82vh - 462px)); }
+    .turn #peer-off { max-height: max(160px, calc(82vh - 462px)); }
+    .turn #media { display: flex; flex-wrap: wrap; column-gap: 14px; align-items: center; }
+    .turn #media > :not(.buttons, #media-note) { flex: 1 0 100%; }
+    .turn #media-note { flex: 1 1 230px; margin: 10px 0 0 !important; }
+    .turn:has(#media:not([hidden])) #machine > .machine-view { max-width: max(420px, 57vh); margin: auto; }
+    .turn #wave { height: 52px; margin-top: 6px; }
+    .turn #stage-hint:not(.manual) { display: none; }
+    /* With mouse control the bar to drag in has to be on the screen too */
+    .turn:has(#stage:not(.hidden)) #wave { display: none; }
+    .turn:has(#stage:not(.hidden)) :is(#peer, #peer-off) { max-height: max(200px, calc(82vh - 540px)); }
+    .turn #stage { margin-top: 12px; }
+    /* The open list scrolls by itself, so the speed and the chat stay in view */
+    .turn #patterns { max-height: max(300px, calc(100vh - 560px)); overflow: auto; overscroll-behavior: contain; padding-right: 4px; }
+    /* Nothing to look at (toys only, no camera): one column */
+    .turn:not(:has(#see > .card:not([hidden], .hidden))) { max-width: 820px; grid-template-columns: minmax(0, 1fr); }
+    .turn:not(:has(#see > .card:not([hidden], .hidden))) :is(#do, #talk) { grid-column: 1; }
+  }
+  @media (min-width: 1500px) {
+    .turn:has(#talk > .card:not([hidden])):has(#see > .card:not([hidden], .hidden)) { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.05fr) minmax(300px, .7fr); grid-template-rows: auto 1fr; }
+    .turn:has(#see > .card:not([hidden], .hidden)) #see { grid-row: 2; }
+    .turn:has(#see > .card:not([hidden], .hidden)) #talk { grid-column: 3; grid-row: 2; }
+    .turn:has(#see > .card:not([hidden], .hidden)) #talk { align-self: stretch; align-content: stretch; }
+    .turn #chat { display: flex; flex-direction: column; min-height: min(420px, 50vh); }
+    .turn #chat ul { flex: 1; max-height: calc(100vh - 260px); }
+    .turn #patterns { max-height: max(300px, calc(100vh - 500px)); }
+    .turn:has(#toys:not([hidden])) #patterns { max-height: max(300px, calc(100vh - 790px)); }
+  }
 </style>
 </head>
 <body>
 <main>
-  <div class="card">
+  <div class="card" id="state">
     <div id="status"><span id="dot"></span><h1 id="title">Connecting…</h1></div>
     <div id="message" class="muted" style="margin-top:6px"></div>
+    <div id="place" role="status" hidden><ol aria-hidden="true"></ol><strong></strong><p></p></div>
     <div id="timer" class="hidden">0:00</div>
     <div id="timer-bar" class="bar hidden"><div></div></div>
   </div>
 
+  <div class="column" id="see">
+  <div id="media" class="card" hidden>
+    <h2>Live <button type="button" class="info" id="camera-info" hidden aria-label="About your camera" data-info="Only the performer sees your camera."></button></h2>
+    <div id="cams">
+      <img id="peer" alt="Live camera of the performer" hidden>
+      <div id="peer-off" hidden>The camera appears here during your turn, when the performer turns it on.</div>
+      <div id="own" hidden></div>
+    </div>
+    <div class="buttons">
+      <button type="button" class="small" id="sound" hidden></button>
+      <button type="button" class="small" id="camera" hidden></button>
+      <button type="button" class="small" id="microphone" hidden></button>
+    </div>
+    <p id="media-note" class="muted" style="font-size:13px;margin:8px 0 0"></p>
+    <p id="media-problem" class="problem" role="alert"></p>
+  </div>
+
   <div id="live" class="card hidden">
-    <h2>The machine</h2>
-    <div id="stage" aria-label="Machine: live position" aria-disabled="true">
+    <h2>The machine <button type="button" class="info" aria-label="About this view" data-info="The stream may lag a few seconds behind this view."></button></h2>
+    <div id="machine"></div>
+    <canvas id="wave" aria-hidden="true"></canvas>
+    <div id="stage" class="hidden" aria-label="Machine: live position" aria-disabled="true">
       <div id="band" class="hidden"></div>
       <div id="rod"></div>
       <div id="target" class="hidden"></div>
     </div>
-    <div id="scale"><span>out</span><span id="band-label"></span><span>in</span></div>
+    <div id="scale" class="hidden"><span>out</span><span id="band-label"></span><span>in</span></div>
     <div id="speeds"><span id="set-speed" title="Percentage of the maximum machine speed">Set to —</span><span id="live-speed">Motion —</span></div>
     <div id="stage-hint" class="muted"></div>
   </div>
 
+  </div>
+  <div class="column" id="do">
   <div id="controls" class="card hidden">
-    <h2>Choose what the machine does</h2>
-    <p class="muted" style="font-size:14px">Tap ? to watch five seconds without starting the pattern.</p>
-    <div id="patterns"></div>
+    <h2>Choose what the machine does <button type="button" class="info" aria-label="About your choices" data-info="Everything stays within the limits of the performer."></button></h2>
+    <div id="manual-mode"></div>
+    <details id="modes">
+      <summary><span>Mode</span><strong id="mode-now"></strong></summary>
+      <div id="patterns"></div>
+    </details>
     <p id="speed-note" class="muted" style="font-size:13px"></p>
     <div id="sliders" style="margin-top:8px">
-      <div class="slider"><label for="speed">Speed</label><input id="speed" type="range" min="0" max="100"><output for="speed"></output></div>
+      <div class="slider"><span class="with-info"><label for="speed">Speed</label><button type="button" class="info" aria-label="About speed" data-info="A percentage of the highest speed the performer allows."></button></span><input id="speed" type="range" min="0" max="100"><output for="speed"></output></div>
       <div class="slider" id="depth-control"><label for="depth">Depth</label><input id="depth" type="range" min="0" max="100"><output for="depth"></output></div>
       <div class="slider" id="stroke-control"><label for="stroke">Stroke</label><input id="stroke" type="range" min="0" max="100"><output for="stroke"></output></div>
     </div>
   </div>
+
+  <div id="toys" class="card" hidden>
+    <h2>Toys <button type="button" class="info" aria-label="About toy intensity" data-info="100% is the maximum the performer allows."></button></h2>
+    <div id="toy-list"></div>
+  </div>
+
+  </div>
+  <div class="column" id="talk">
+  <div id="chat" class="card" hidden>
+    <h2>Chat with the performer</h2>
+    <ul></ul>
+    <form><input type="text" maxlength="300" placeholder="Type a message" aria-label="Message" autocomplete="off"><button class="small">Send</button></form>
+    <p class="problem" role="alert"></p>
+  </div>
+  </div>
 </main>
 <script nonce="__NONCE__">
   /*__MESSAGES__*/
-  /*__PATTERN_HELP__*/
+  /*__MACHINE_VIEW__*/
+  /*__TOY_PATTERNS__*/
+  /*__INFO__*/
+  setupInfo();
+  /*__LIVE_MEDIA__*/
+  const PICTURES = { rail: '__RAIL__', housing: '__HOUSING__' };
   const $ = (id) => document.getElementById(id);
   const token = location.pathname.split('/')[2];
   const base = `/c/${token}`;
@@ -102,6 +235,13 @@
   let view = null;
   let events = null;
   let ended = false;
+  let attachment = null; // the picture on the machine
+  let attachmentKey = null;
+  let motor; // how the performer's motor looks
+  const live = createMachine(PICTURES);
+  live.setPosition(0);
+  $('machine').append(live.element);
+  let cards = []; // previews: { button, machine, depthAt, dot, visible }
   let details = new Map(); // pattern name -> preview (the poll route sends them only on change)
 
   const TEXT = {
@@ -113,13 +253,6 @@
     expired: ['This link has expired', 'var(--muted)'],
     missed: ["You weren't there for your turn", 'var(--muted)'],
   };
-  const CHOOSE = {
-    patterns: "Choose a pattern and speed. Everything stays within the performer's limits.",
-    sliders: "Choose a pattern and speed, and optionally set depth and stroke. Everything stays within the performer's limits.",
-    manual: "Choose a pattern and speed, or choose Mouse control. Everything stays within the performer's limits.",
-    slidersManual: "Choose a pattern and speed, and optionally set depth and stroke, or choose Mouse control. Everything stays within the performer's limits.",
-  };
-
   function fail(title, message) {
     ended = true;
     events?.close();
@@ -127,11 +260,15 @@
     $('message').textContent = message ?? '';
     $('dot').style.background = 'var(--bad)';
     stopDrag();
-    for (const id of ['timer', 'timer-bar', 'live', 'controls']) $(id).classList.add('hidden');
+    for (const id of ['place', 'timer', 'timer-bar', 'live', 'controls', 'media', 'toys', 'chat']) $(id).classList.add('hidden');
+    media.run(false);
+    media.setCamera(false);
+    media.setMicrophone(false);
+    media.setSound(false);
   }
 
   async function post(route, body, keepalive = false) {
-    const r = await fetch(`${base}/${route}`, { method: 'POST', signal: route === 'poll' ? AbortSignal.timeout(2500) : undefined, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, secret }), keepalive });
+    const r = await fetch(`${base}/${route}`, { method: 'POST', signal: route === 'poll' ? AbortSignal.timeout(2500) : route === 'media' ? AbortSignal.timeout(6000) : undefined, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, secret }), keepalive });
     const result = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(result.error ?? formatMessage('Error {status}', { status: r.status })), { status: r.status });
     return result;
@@ -149,6 +286,202 @@
     }
   }
 
+  // ---- Motion: the last seconds of the machine, and the previews on the cards
+  const WAVE_MS = 8000;
+  const trail = [];
+  const heat = (speed) => `hsl(${265 + 135 * Math.min(1, speed / 400)} 100% 70%)`;
+  function drawWave(now) {
+    const canvas = $('wave');
+    const { clientWidth: width, clientHeight: height } = canvas;
+    if (!width) return;
+    const ratio = devicePixelRatio || 1;
+    if (canvas.width !== Math.round(width * ratio)) {
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+    }
+    const context = canvas.getContext('2d');
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.clearRect(0, 0, width, height);
+    context.lineWidth = 3;
+    context.lineCap = 'round';
+    const x = (at) => (width - 10) * (1 - (now - at) / WAVE_MS);
+    const y = (position) => height - 8 - (height - 16) * position;
+    for (let i = 1; i < trail.length; i++) {
+      const from = trail[i - 1];
+      const to = trail[i];
+      if (to.at - from.at > 1000) continue; // a gap in the connection
+      context.globalAlpha = Math.max(0, Math.min(1, .15 + x(to.at) / width));
+      context.strokeStyle = heat(to.speed);
+      context.beginPath();
+      context.moveTo(x(from.at), y(from.position));
+      context.lineTo(x(to.at), y(to.position));
+      context.stroke();
+    }
+    context.globalAlpha = 1;
+  }
+  // They move on every computer, also one set to less motion: they only show once the viewer
+  // opens the list, and a pattern means little as a still picture.
+  const onScreen = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      const card = cards.find(({ button }) => button === target);
+      if (card) card.visible = isIntersecting;
+    }
+  });
+  function animate(now) {
+    requestAnimationFrame(animate);
+    drawWave(now);
+    const seconds = (now / 1000) % 5;
+    for (const { machine, depthAt, dot, visible } of cards) {
+      if (!visible) continue;
+      const depth = depthAt(seconds);
+      machine.setPosition(depth);
+      dot.style.left = `${100 * seconds / 5}%`;
+      dot.style.top = `${100 * (1 - depth)}%`;
+    }
+  }
+  requestAnimationFrame(animate);
+
+  async function loadAttachment(key) {
+    attachmentKey = key;
+    try {
+      const next = key ? (await post('attachment', {})).attachment : null;
+      if (attachmentKey !== key) return;
+      attachment = next;
+      for (const machine of [live, ...cards.map((card) => card.machine)]) machine.setAttachment(attachment);
+    } catch {
+      // Try again with one of the next updates
+      setTimeout(() => { if (attachmentKey === key) attachmentKey = undefined; }, 3000);
+    }
+  }
+
+  // ---- Camera and sound. Nothing is captured until the viewer presses a button.
+  const media = createLiveMedia({
+    exchange: (body) => post('media', body),
+    wait: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
+    onPeer(picture) {
+      if (picture) $('peer').src = picture;
+      $('peer').hidden = !picture;
+      $('peer-off').hidden = Boolean(picture) || !view?.media?.webcam;
+    },
+  });
+  $('own').append(media.video);
+  function showMedia(over) {
+    if (!view) return;
+    const { webcam, viewerCam, audio } = view.media ?? {};
+    const hears = (side) => [side, 'both'].includes(audio);
+    const active = view.state === 'active';
+    $('media').hidden = over || !(webcam || viewerCam || hears('viewer') || hears('performer'));
+    if (over || !viewerCam) { if (media.camera) media.setCamera(false); }
+    if (over || !hears('viewer')) { if (media.microphone) media.setMicrophone(false); }
+    if (over || !hears('performer')) media.setSound(false);
+    media.run(!over && active && !$('media').hidden);
+    $('peer-off').hidden = !webcam || !$('peer').hidden;
+    $('own').hidden = !media.camera;
+    const button = (id, shown, on, texts) => {
+      $(id).hidden = !shown;
+      $(id).textContent = texts[on ? 1 : 0];
+      $(id).setAttribute('aria-pressed', on);
+    };
+    button('sound', hears('performer'), media.sound, ['Turn on sound', 'Turn off sound']);
+    button('camera', viewerCam, media.camera, ['Share my camera', 'Stop my camera']);
+    button('microphone', hears('viewer'), media.microphone, ['Turn on my microphone', 'Mute my microphone']);
+    $('camera-info').hidden = !viewerCam;
+    $('media-note').textContent = hears('viewer') ? 'Your voice plays in the performer’s room and may be heard on their stream.' : '';
+  }
+  async function turnOn(name, on) {
+    $('media-problem').textContent = '';
+    try {
+      if (name === 'camera') await media.setCamera(on);
+      else await media.setMicrophone(on);
+    } catch (error) {
+      $('media-problem').textContent = error.name === 'NotAllowedError' ? `Allow the ${name} in your browser first.` : `The ${name} does not work: ${error.message}`;
+    }
+    showMedia(ended);
+  }
+  $('camera').onclick = () => turnOn('camera', !media.camera);
+  $('microphone').onclick = () => turnOn('microphone', !media.microphone);
+  $('sound').onclick = () => { media.setSound(!media.sound); showMedia(ended); };
+
+  // ---- Toys: one card each, with a level and a rhythm
+  function toyCard(toy, index) {
+    const card = document.createElement('div');
+    card.className = 'toy';
+    card.innerHTML = '<div class="toy-head"><strong></strong><output></output><button type="button" class="small">Stop</button></div><input type="range" min="0" max="100"><div class="rhythms"></div>';
+    card.querySelector('strong').textContent = toy.name;
+    const input = card.querySelector('input');
+    input.setAttribute('aria-label', `Intensity of ${toy.name}`);
+    const choose = (change) => send({ toys: { [index]: change } });
+    input.oninput = () => {
+      input.dataset.busy = '1';
+      card.querySelector('output').textContent = `${input.value}%`;
+      choose({ level: input.value / 100 });
+    };
+    input.onchange = () => setTimeout(() => { delete input.dataset.busy; }, 600);
+    card.querySelector('.toy-head button').onclick = () => { input.value = 0; input.oninput(); input.onchange(); };
+    card.querySelector('.rhythms').append(...view.toyPatterns.map((name) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'small';
+      button.dataset.rhythm = name;
+      button.innerHTML = `<span></span><svg viewBox="0 0 120 24" preserveAspectRatio="none" aria-hidden="true"><polyline points="${toyPatternPlot(name)}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+      button.firstChild.textContent = name;
+      button.onclick = () => choose({ pattern: name });
+      return button;
+    }));
+    return card;
+  }
+  function showToys(over, canUse) {
+    const { toys = [], toyPatterns = [] } = view;
+    $('toys').hidden = over || !toys.length;
+    const key = JSON.stringify([toys.map(({ name }) => name), toyPatterns]);
+    if ($('toy-list').dataset.key !== key) {
+      $('toy-list').dataset.key = key;
+      $('toy-list').replaceChildren(...toys.map(toyCard));
+    }
+    toys.forEach((toy, i) => {
+      const card = $('toy-list').children[i];
+      const input = card.querySelector('input');
+      if (!input.dataset.busy) input.value = Math.round(toy.level * 100);
+      card.querySelector('output').textContent = `${input.value}%`;
+      card.classList.toggle('on', Number(input.value) > 0);
+      for (const control of card.querySelectorAll('input, button')) control.disabled = !canUse;
+      for (const button of card.querySelectorAll('[data-rhythm]')) button.setAttribute('aria-pressed', button.dataset.rhythm === toy.pattern);
+    });
+  }
+
+  // ---- Chat: the view says which message is the newest, the page then asks for the conversation
+  const chat = $('chat');
+  const chatProblem = chat.querySelector('.problem');
+  let chatKey = null;
+  async function loadChat(body = {}) {
+    const { messages } = await post('chat', body);
+    const list = chat.querySelector('ul');
+    list.replaceChildren(...messages.map((message) => {
+      const row = document.createElement('li');
+      row.className = message.from;
+      row.textContent = message.text;
+      return row;
+    }));
+    list.scrollTop = list.scrollHeight;
+  }
+  function showChat(over) {
+    const key = view.chat ?? null;
+    chat.hidden = over || key === null;
+    if (key === chatKey || over) return;
+    chatKey = key;
+    if (key) loadChat().catch(() => { chatKey = null; });
+  }
+  chat.querySelector('form').onsubmit = async (event) => {
+    event.preventDefault();
+    const input = chat.querySelector('input');
+    if (!input.value.trim()) return;
+    try {
+      await loadChat({ text: input.value });
+      input.value = '';
+      chatProblem.textContent = '';
+    } catch (error) { chatProblem.textContent = error.message; }
+  };
+
   let lastSample = null;
   let lastMotionAt = 0;
   function showMotion({ position, velocity, sample }) {
@@ -159,6 +492,9 @@
     lastMotionAt = now;
     $('rod').style.transitionDuration = `${interval}ms`;
     $('rod').style.width = `${Math.max(6, Math.min(100, position * 100))}%`;
+    live.setPosition(position, interval);
+    trail.push({ at: now, position, speed: Number.isFinite(velocity) ? velocity : 0 });
+    while (trail[0].at < now - WAVE_MS - 500) trail.shift();
     if (Number.isFinite(velocity)) showSpeed(velocity);
   }
 
@@ -169,6 +505,7 @@
   function reconnect() {
     if (ended) return;
     stopDrag();
+    media.run(false);
     view = null;
     showSpeed(null);
     lastMotionAt = 0;
@@ -202,47 +539,43 @@
   const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   const percent = (n) => `${Math.round(n * 100)}%`;
 
-  function patternOption(name, detail, index) {
-    const option = document.createElement('div');
-    option.className = 'pattern-option';
+  function patternCard(name, detail) {
     const button = document.createElement('button');
-    const info = document.createElement('button');
-    const tip = document.createElement('span');
-    tip.id = `pattern-preview-${index}`;
-    tip.className = 'pattern-tip';
-    tip.setAttribute('role', 'tooltip');
-    button.textContent = name;
+    button.className = 'pattern-card';
     button.dataset.pattern = name;
-    button.setAttribute('aria-describedby', tip.id);
+    button.append(name);
     button.onclick = () => { stopDrag(); send({ pattern: name }); };
-    info.className = 'pattern-info';
-    info.textContent = '?';
-    info.dataset.patternName = name;
-    info.setAttribute('aria-label', formatMessage('Preview of {pattern}', { pattern: name }));
-    info.setAttribute('aria-describedby', tip.id);
-    info.setAttribute('aria-expanded', 'false');
+    if (detail?.description) {
+      const text = document.createElement('small');
+      text.textContent = detail.description;
+      button.append(text);
+    }
     if (detail?.plot) {
+      const machine = createMachine(PICTURES);
+      machine.setAttachment(attachment);
+      machine.setLook(motor);
+      const trace = document.createElement('div');
+      trace.className = 'trace';
+      trace.setAttribute('aria-hidden', 'true');
       const ns = 'http://www.w3.org/2000/svg';
       const graph = document.createElementNS(ns, 'svg');
       graph.setAttribute('viewBox', '0 0 120 36');
-      graph.setAttribute('aria-label', 'Simulated motion');
-      graph.setAttribute('role', 'img');
+      graph.setAttribute('preserveAspectRatio', 'none');
       const line = document.createElementNS(ns, 'polyline');
-      line.setAttribute('points', detail.plot);
-      line.setAttribute('fill', 'none');
-      line.setAttribute('stroke', 'currentColor');
-      line.setAttribute('stroke-width', '1.5');
+      for (const [key, value] of Object.entries({ points: detail.plot, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' })) line.setAttribute(key, value);
       graph.append(line);
-      tip.append(graph);
+      const dot = document.createElement('i');
+      trace.append(graph, dot);
+      button.append(machine.element, trace);
+      cards.push({ button, machine, dot, depthAt: readTrace(detail.plot), visible: true });
+      onScreen.observe(button);
     }
-    tip.append(detail?.description ? detail.description : 'No preview is available for this pattern yet.');
-    option.append(button, info, tip);
-    return option;
+    return button;
   }
 
   function manualButton() {
     const button = document.createElement('button');
-    button.className = 'mode-manual';
+    button.className = 'small';
     button.dataset.mode = 'manual';
     button.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/></svg>';
     button.append('Mouse control');
@@ -251,40 +584,65 @@
     return button;
   }
 
+  // ---- Place in the queue: one block for every turn before the viewer
+  const about = (s) => (s < 45 ? 'in less than a minute' : s < 90 ? 'in about 1 minute' : `in about ${Math.round(s / 60)} minutes`);
+  function showPlace({ state, ahead, startsIn, held }) {
+    $('place').hidden = state !== 'waiting';
+    if (state !== 'waiting') return;
+    const blocks = Math.min(ahead, 7);
+    const [turns, time] = [
+      ahead ? `${ahead} ${ahead === 1 ? 'turn' : 'turns'} before you` : "You're next",
+      held ? `The performer has not started or has paused.${startsIn ? ` After that your turn starts ${about(startsIn)}.` : ''}`
+        : ahead ? `Your turn starts ${about(startsIn)}.` : 'Your turn starts in a moment.',
+    ];
+    // A screen reader reads this block out when it changes: only touch what is different
+    if ($('place').querySelector('strong').textContent !== turns) {
+      $('place').querySelector('strong').textContent = turns;
+      $('place').querySelector('ol').replaceChildren(...Array.from({ length: blocks + 1 }, (_, i) => {
+        const block = document.createElement('li');
+        block.className = i === blocks ? 'you' : i ? '' : 'now';
+        block.textContent = i === blocks ? 'You' : ahead > blocks && i === blocks - 1 ? `+${ahead - blocks + 1}` : i + 1;
+        return block;
+      }));
+    }
+    if ($('place').querySelector('p').textContent !== time) $('place').querySelector('p').textContent = time;
+  }
+
   function render(v) {
     view = v;
+    motor = v.motor;
+    for (const machine of [live, ...cards.map((card) => card.machine)]) machine.setLook(motor);
+    if ((v.attachment ?? null) !== attachmentKey) loadAttachment(v.attachment ?? null);
     if (v.patternDetails) details = new Map(v.patternDetails.map((p) => [p.name, p]));
     const [title, color] = TEXT[v.state] ?? ['…', 'var(--muted)'];
     $('title').textContent = title;
     $('dot').style.background = color;
     const over = ['done', 'revoked', 'expired', 'missed'].includes(v.state);
-    const sliders = v.allow === 'patterns-sliders';
     $('message').textContent = over ? 'Thank you! You can close this page.'
-      : v.state === 'waiting' ? `${v.ahead ? formatMessage('{ahead} ahead of you.', { ahead: v.ahead }) : "You're next."} ${formatMessage('Keep this page open. You have {time} left.', { time: clock(v.remaining) })}`
+      : v.state === 'waiting' ? formatMessage('Keep this page open. You have {time} of control.', { time: clock(v.remaining) })
       : v.state === 'paused' ? 'The performer has paused. Your time is on hold.'
       : v.waitLeft !== null ? formatMessage("It's your turn. {seconds}s left to start.", { seconds: v.waitLeft })
-      : v.manual?.selected ? "Mouse control: drag in the machine bar. Everything stays within the performer's limits."
-      : CHOOSE[sliders ? (v.manual ? 'slidersManual' : 'sliders') : (v.manual ? 'manual' : 'patterns')];
-    $('timer').classList.toggle('hidden', over);
-    $('timer-bar').classList.toggle('hidden', over);
+      : '';
+    showPlace(v);
+    document.querySelector('main').classList.toggle('turn', !over);
+    $('timer').classList.toggle('hidden', over || v.state === 'waiting');
+    $('timer-bar').classList.toggle('hidden', over || v.state === 'waiting');
     $('timer').textContent = clock(v.remaining);
     $('timer-bar').firstElementChild.style.width = `${100 * (1 - v.remaining / Math.max(1, v.seconds))}%`;
     $('live').classList.toggle('hidden', over || v.toyControl);
-    if (v.toyControl) {
-      $('controls').querySelector('h2').textContent = 'Toy intensity';
-      $('controls').querySelector('p').hidden = true;
-      $('patterns').hidden = true;
-      document.querySelector('label[for=speed]').textContent = 'Intensity';
-      if (v.state === 'active') $('message').textContent = 'Choose an intensity within the performer’s limit.';
-    }
-    $('controls').classList.toggle('hidden', over);
+    $('controls').classList.toggle('hidden', over || v.toyControl);
+    showToys(over, v.state === 'active');
+    showMedia(over);
+    showChat(over);
     const manualMode = Boolean(v.manual?.selected);
     if (v.state !== 'active' || !manualMode) stopDrag();
     if (over) { ended = true; events?.close(); return; }
 
     const canUse = v.state === 'active' || v.state === 'waiting';
     $('set-speed').textContent = formatMessage(v.manual?.selected ? 'Max follow speed {value}' : 'Set to {value}', { value: percent(v.speed ?? 0) });
-    // One machine bar: live position, and in mouse mode also the reachable band
+    // The bar to drag in, with the reachable band
+    $('stage').classList.toggle('hidden', !manualMode);
+    $('scale').classList.toggle('hidden', !manualMode);
     $('stage').dataset.mode = manualMode ? 'manual' : 'live';
     $('stage').setAttribute('aria-disabled', String(!manualMode || v.state !== 'active'));
     $('stage').setAttribute('aria-label', manualMode ? 'Machine: press, hold and drag to control' : 'Machine: live position');
@@ -297,20 +655,21 @@
     $('stage-hint').classList.toggle('manual', manualMode);
     $('stage-hint').textContent = manualMode
       ? 'Press and hold in the bar and drag. The machine follows within the marked range. Let go: the machine stops.'
-      : 'The stream may lag a few seconds behind this view.';
+      : '';
     const names = `${v.manual ? 'manual\n' : ''}${v.patterns.join('\n')}`;
     if ($('patterns').dataset.names !== names) {
       $('patterns').dataset.names = names;
-      $('patterns').replaceChildren(
-        ...(v.manual ? [manualButton()] : []),
-        ...v.patterns.map((name, i) => patternOption(name, details.get(name), i)),
-      );
+      onScreen.disconnect();
+      cards = [];
+      $('manual-mode').replaceChildren(...(v.manual ? [manualButton()] : []));
+      $('patterns').replaceChildren(...v.patterns.map((name) => patternCard(name, details.get(name))));
     }
+    $('mode-now').textContent = manualMode ? 'Mouse control' : v.input.pattern ?? v.patterns[0] ?? '';
     for (const b of $('patterns').querySelectorAll('[data-pattern]')) {
       b.classList.toggle('on', !manualMode && b.dataset.pattern === (v.input.pattern ?? v.patterns[0]));
       b.disabled = !canUse;
     }
-    const mb = $('patterns').querySelector('[data-mode=manual]');
+    const mb = $('manual-mode').querySelector('button');
     if (mb) {
       mb.classList.toggle('on', manualMode);
       mb.disabled = v.state !== 'active';
@@ -319,14 +678,14 @@
     $('stroke-control').classList.toggle('hidden', v.allow !== 'patterns-sliders' || manualMode);
     // Mouse control follows at the highest allowed speed: no speed slider
     $('sliders').classList.toggle('hidden', manualMode);
-    $('speed-note').textContent = v.toyControl ? '100% is the maximum intensity the performer allows.' : manualMode
-      ? 'Mouse control follows at the highest allowed speed.'
-      : 'Speed is a percentage of the allowed maximum speed.';
+    $('speed').closest('.slider').hidden = v.speedSlider === false;
+    $('speed-note').textContent = manualMode && v.speedSlider !== false ? 'Mouse control follows at the highest allowed speed.' : '';
     for (const key of ['speed', 'depth', 'stroke']) {
       const input = $(key);
       input.disabled = !canUse || manualMode;
       if (document.activeElement !== input && !input.dataset.busy) {
-        input.value = v.max[key] > 0 ? Math.round(100 * Math.min(1, v.input[key] / v.max[key])) : 0;
+        const from = key === 'depth' ? v.max.from : 0;
+        input.value = v.max[key] > from ? Math.round(100 * Math.max(0, Math.min(1, (v.input[key] - from) / (v.max[key] - from)))) : 0;
       }
       input.nextElementSibling.textContent = `${input.value}%`;
     }
@@ -336,7 +695,10 @@
   let pending = null;
   let timer = null;
   function send(data) {
-    pending = { ...(pending ?? {}), ...data };
+    // Changes to different toys, or to the level and rhythm of one, go out together
+    const toys = { ...pending?.toys };
+    for (const [index, change] of Object.entries(data.toys ?? {})) toys[index] = { ...toys[index], ...change };
+    pending = { ...(pending ?? {}), ...data, ...(Object.keys(toys).length ? { toys } : {}) };
     if (timer) return;
     timer = setTimeout(async () => {
       const body = pending;
@@ -351,7 +713,10 @@
     input.oninput = () => {
       input.dataset.busy = '1';
       input.nextElementSibling.textContent = `${input.value}%`;
-      send({ [key]: (Number(input.value) / 100) * (view?.max[key] ?? 1) });
+      const { max = {} } = view ?? {};
+      // Depth runs over the allowed range, the rest from zero
+      const from = key === 'depth' ? max.from ?? 0 : 0;
+      send({ [key]: from + (Number(input.value) / 100) * ((max[key] ?? 1) - from) });
       clearTimeout(input.busyTimer);
       input.busyTimer = setTimeout(() => { delete input.dataset.busy; }, 1000);
     };

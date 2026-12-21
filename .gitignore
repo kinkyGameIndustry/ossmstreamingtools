@@ -1,4 +1,5 @@
 config.json
+*.shows.json*
 node_modules/
 .DS_Store
 sim/virtual-ossm/pkg/

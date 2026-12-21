@@ -6,7 +6,7 @@
 import { readFile, writeFile, copyFile, access, rename } from 'node:fs/promises';
 import { createWriteStream } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createApp } from './app.js';
@@ -33,6 +33,17 @@ async function loadConfig(path) {
   return config;
 }
 
+/** The shows are next to the configuration, only for this user: they hold the names of tippers. */
+async function loadShows(path) {
+  const text = await readFile(path, 'utf8').catch((error) => { if (error.code === 'ENOENT') return null; throw error; });
+  if (text === null) return null;
+  try { return JSON.parse(text); } catch {
+    await rename(path, `${path}.broken`);
+    log('warn', formatMessage('The saved shows could not be read and were put aside as {path}', { path: `${path}.broken` }));
+    return null;
+  }
+}
+
 function log(level, message) {
   const time = new Date().toLocaleTimeString('en');
   (level === 'error' ? console.error : console.log)(`${time} [${level}] ${message}`);
@@ -48,7 +59,13 @@ async function main() {
     await writeFile(tmp, `${JSON.stringify(config, null, 2)}\n`);
     await rename(tmp, configPath);
   };
-  const app = createApp({ config, saveConfig, log, upload: uploadNode });
+  const showsPath = join(dirname(configPath), `${basename(configPath, '.json')}.shows.json`);
+  const saveShows = async (data) => {
+    const tmp = `${showsPath}.tmp`;
+    await writeFile(tmp, JSON.stringify(data), { mode: 0o600 });
+    await rename(tmp, showsPath);
+  };
+  const app = createApp({ config, saveConfig, log, upload: uploadNode, shows: await loadShows(showsPath), saveShows });
   const { link, engine } = app;
 
   // Diagnostics: OSSM_MOTION_LOG=<file> writes every motion sample (100/s) as

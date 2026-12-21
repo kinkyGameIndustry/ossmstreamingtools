@@ -104,6 +104,15 @@ export class ToyOutput {
     };
   }
 
+  /** Every toy that can play with its level now (0..1), for the overlay. */
+  levels() {
+    if (this.config.route === 'ossm') return [];
+    const targets = this.config.provider === 'xtoys' ? this.webhooks().filter(({ id }) => this.verified.has(id)) : this.buttplug.outputs();
+    const playing = [...this.active.values()].map(({ target }) => target).filter(({ id }) => !targets.some((target) => target.id === id));
+    return [...targets, ...playing].filter(({ id }) => !this.skipped.has(id))
+      .map(({ id, name }) => ({ id, name, level: this.active.get(id)?.level ?? 0 }));
+  }
+
   async command(body) {
     if (this.config.route === 'ossm') throw new Error('Save a toy output route first');
     if (body?.action === 'test') {
@@ -118,6 +127,7 @@ export class ToyOutput {
       const entry = this.entry(target, Math.min(0.1, config.maxIntensity), null);
       this.active.set(entry.id, entry);
       this.send([entry], 2);
+      this.onLevels?.();
       this.testTimer = setTimeout(() => this.stop(), 2000);
       await this.pending;
       if (provider === 'xtoys' && this.config === config && !this.error && this.active.get(entry.id) === entry) {
@@ -167,28 +177,24 @@ export class ToyOutput {
     };
   }
 
-  update(level, seconds, { action = null } = {}) {
+  update(level, seconds, { action = null, outputs } = {}) {
     if (this.skipServer || !this.ready() || seconds <= 0) return this.stop();
     const provider = this.config.provider;
-    const assignments = action?.item?.toyOutputs;
+    const assignments = outputs ?? action?.item?.toyOutputs ?? [{ id: 'default', name: 'default toy', intensity: level }];
     const desired = new Map();
-    if (assignments === undefined) {
-      const target = provider === 'xtoys'
-        ? this.webhooks().find(({ id }) => id === 'xt:default' && this.verified.has(id))
-        : this.buttplug.selected;
-      if (level > 0 && !this.skipped.has('default') && !this.skipped.has(target?.id)) {
-        if (!target || (provider === 'buttplug' && !this.buttplug.isPresent(target))) return this.missing('default toy', 'default');
-        desired.set(target.id, this.entry(target, Math.min(level, this.config.maxIntensity), action));
+    const available = provider === 'xtoys'
+      ? this.webhooks().filter(({ id }) => this.verified.has(id)) : this.buttplug.outputs();
+    for (const { id, name, intensity } of assignments) {
+      if (!(intensity > 0) || this.skipped.has(id)) continue;
+      const target = id !== 'default' ? available.find((output) => output.id === id)
+        : provider === 'xtoys' ? available.find((output) => output.id === 'xt:default') : this.buttplug.selected;
+      if (this.skipped.has(target?.id)) continue;
+      if (!target || (id === 'default' && provider === 'buttplug' && !this.buttplug.isPresent(target))) {
+        return this.missing(name || 'assigned toy', id);
       }
-    } else {
-      const available = provider === 'xtoys'
-        ? this.webhooks().filter(({ id }) => this.verified.has(id)) : this.buttplug.outputs();
-      for (const { id, name, intensity } of assignments) {
-        if (!(intensity > 0) || this.skipped.has(id)) continue;
-        const target = available.find((output) => output.id === id);
-        if (!target) return this.missing(name || 'assigned toy', id);
-        desired.set(id, this.entry(target, Math.min(intensity, this.config.maxIntensity), action));
-      }
+      // The default toy can also be assigned by its own id: the strongest one wins
+      const entry = this.entry(target, Math.min(intensity, this.config.maxIntensity), action);
+      if (!(desired.get(target.id)?.level >= entry.level)) desired.set(target.id, entry);
     }
 
     const commands = [];
@@ -208,7 +214,10 @@ export class ToyOutput {
       }
     }
     this.active = desired;
-    if (commands.length) this.send(commands, Math.min(LEASE_SECONDS, seconds));
+    if (commands.length) {
+      this.send(commands, Math.min(LEASE_SECONDS, seconds));
+      this.onLevels?.();
+    }
   }
 
   missing(name, id) {
@@ -224,6 +233,7 @@ export class ToyOutput {
     const commands = [...this.active.values()].map((entry) => ({ ...entry, level: 0 }));
     this.active.clear();
     this.send(commands, 0);
+    this.onLevels?.();
   }
 
   send(commands, seconds) {

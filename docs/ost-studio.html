@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OST Studio · Ontwerpreview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:var(--foreground,#20243a);font:15px/1.45 system-ui,sans-serif}
+main{max-width:1070px;margin:auto;--ink:#f6f7ff;--dim:#b3b8d3;--line:#393d58;--violet:#a796ff;--green:#64e3bb;overflow-wrap:anywhere}
+header,nav,.row,.between,.actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header,.between{justify-content:space-between}header{padding:10px 0 15px}header strong{font-size:20px;letter-spacing:-.7px}header svg{vertical-align:middle}
+button,input,select,textarea{font:inherit;color:inherit;min-width:0;max-width:100%;border:1px solid var(--line);border-radius:11px;padding:10px;background:#1a1d32;color:var(--ink)}
+button{cursor:pointer;min-height:43px;font-weight:650;font-size:14px;padding:10px 14px;transition:filter .15s,background .15s}button:hover{filter:brightness(1.19);border-color:#afa2ff}button:disabled{opacity:.48;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #a798ff;outline-offset:2px}
+nav{gap:4px;padding-bottom:12px}nav button,header button{background:transparent;color:inherit;border:1px solid var(--border,#d6dbea);padding:9px 11px;font-size:13px}
+nav button.active,.primary{background:#6849e1;color:white;border:1px solid #826af3}.primary{background:linear-gradient(115deg,#7252eb,#5838c6);box-shadow:0 4px 16px #21145855}
+.panel{background:#111325;color:var(--ink);border:1px solid #343750;border-radius:var(--radius,20px);padding:16px}
+.card{background:#1c2036;border:1px solid #323753;padding:16px;border-radius:16px;min-width:0}
+.grid{display:grid;grid-template-columns:1.24fr 1fr;gap:14px;align-items:start}.grid>*{min-width:0}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(23px,4vw,31px);letter-spacing:-1px;line-height:1.2}h2{font-size:18px;letter-spacing:-.35px}h3{font-size:16px}
+small,.sub,label{font-size:13px;color:var(--dim)}.sub{margin-top:5px}.kicker,.pill{font-size:11px;font-weight:750;letter-spacing:1.3px;text-transform:uppercase;color:#b9abff}
+.pill{display:inline-flex;align-items:center;background:#302951;padding:5px 9px;border-radius:7px;letter-spacing:.7px}.green{background:#163e3a;color:var(--green)}.amber{background:#492f22;color:#ffca87}
+.head{margin:3px 0 19px}.head .kicker{margin-bottom:6px}
+.actions{margin-top:16px}.actions>*{flex:1}
+.stack{display:grid;gap:12px}.full,label>input:not([type=checkbox]),label>select,textarea{width:100%}label{display:block}label>input,label>select{margin-top:5px}input[type=checkbox]{accent-color:#886afe;width:19px;height:19px;vertical-align:middle}
+.item{padding:13px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.grow{flex:1;min-width:85px}
+.stage{background:radial-gradient(ellipse at 50% 45%,#48328c 0,#211b4b 45%,#101124 77%);text-align:center;position:relative;overflow:hidden}
+.stage:before{content:"";position:absolute;inset:0;background-image:radial-gradient(#d2c2ff42 .9px,transparent 1px);background-size:21px 21px;pointer-events:none}
+.stage>*{position:relative}.wheel{max-width:405px;margin:6px auto;position:relative}.wheel svg{display:block;width:100%;filter:drop-shadow(0 6px 12px #08061f)}#rotor{transform-origin:200px 200px;transition:transform 2.8s cubic-bezier(.15,.64,.12,1)}
+@media(prefers-reduced-motion:reduce){#rotor{transition:none}}
+.prize{display:grid;grid-template-columns:12px 1fr auto;align-items:center;gap:8px}.prize input{width:100%;padding:8px}.dot{width:12px;height:12px;border-radius:50%;display:inline-block}.icon{padding:4px 9px;background:transparent;font-size:19px;min-height:38px}
+.huge{font-size:34px;font-weight:750;letter-spacing:-1px;font-variant-numeric:tabular-nums}.track{height:8px;border-radius:7px;background:#383953;overflow:hidden}.track i{display:block;height:100%;background:#a18aff;border-radius:7px;transition:width .25s}
+.phone{max-width:397px;margin:auto;background:#111426;border:5px solid #444963;border-radius:31px;padding:16px;box-shadow:0 12px 30px #03051777}
+.phone button{min-height:50px}.danger{background:#be2642;border-color:#ef5773}.pause{background:#904811;border-color:#e49346}.node{border-left:4px solid var(--tone);background:#22263f;border-radius:12px;padding:14px}.node .kicker{color:var(--tone)}.arrow{padding-left:26px;font-size:21px;color:#aca4ed}.node select{width:100%}
+#review{margin-top:12px}#review[hidden]{display:none}textarea{resize:vertical;min-height:92px}#toast{color:var(--green)}
+@media(max-width:650px){.grid{grid-template-columns:1fr}.panel{padding:12px}.card{padding:13px}.phone{padding:11px;border-width:2px}nav button{flex:1 0 29%;padding:7px 4px}input,select,textarea{font-size:16px}.head{margin-bottom:13px}}
+</style>
+<main>
+<header><div class="row"><svg width="35" height="35" viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#6849e1"/><path d="M5 18h7l3-10 6 20 3-10h7" fill="none" stroke="white" stroke-width="2.8" stroke-linejoin="round"/></svg><strong>OST Studio</strong></div><button id="reviewBtn" onclick="feedback()">✎ Feedback</button></header>
+<nav id="tabs"></nav>
+<div class="panel" id="view"></div>
+<div class="panel stack" id="review" hidden><div class="between"><h2 id="reviewTitle"></h2><button onclick="feedback()">Sluiten</button></div><textarea id="notes" placeholder="Wat wil je behouden, veranderen of weglaten?" oninput="saveNote()"></textarea><div class="between"><small id="saved"></small><button onclick="exportNotes()">Alle feedback downloaden ↓</button></div></div>
+</main>
+<script>
+const $=id=>document.getElementById(id),esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const names=['Startcheck','Instelhulp','Mobiel','Geluksrad','Stemmen','Regels'],pages=[check,wizard,mobile,wheel,poll,editor];
+let page=3,notes=Array(6).fill('');
+try{notes=JSON.parse(localStorage.getItem('ost-review-v1'))||notes}catch{}
+function feedback(){let r=$('review');r.hidden=!r.hidden;if(!r.hidden){noteView();$('notes').focus()}}
+function noteView(){$('reviewTitle').textContent='Feedback · '+names[page];$('notes').value=notes[page];$('saved').textContent='Per scherm · download voor je afsluit'}
+function saveNote(){notes[page]=$('notes').value;try{localStorage.setItem('ost-review-v1',JSON.stringify(notes));$('saved').textContent='Lokaal bewaard'}catch{$('saved').textContent='Bewaard tot je deze pagina sluit'}}
+function exportNotes(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([names.map((n,i)=>n+'\n'+(notes[i]||'—')).join('\n\n')],{type:'text/plain'}));a.download='OST-feedback.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+function go(i){page=i;$('tabs').innerHTML=names.map((n,j)=>'<button class="'+(i===j?'active':'')+'" aria-pressed="'+(i===j)+'" onclick="go('+j+')">'+n+'</button>').join('');pages[i]();noteView()}
+function show(title,desc,html){$('view').innerHTML='<div class="head"><div class="kicker">OST &nbsp; / &nbsp; Prototype · simulatie</div><h1>'+title+'</h1><p class="sub">'+desc+'</p></div>'+html}
+function opts(arr,v){return arr.map(a=>'<option '+(a===v?'selected':'')+'>'+esc(a)+'</option>').join('')}
+function bar(p,c='#a18aff'){return '<div class="track"><i style="width:'+p+'%;background:'+c+'"></i></div>'}
+const colors=['#7048db','#167c81','#ba386c','#395ec0','#a85316','#8542ad','#196d5b','#9c3241'];
+let prizes=['Neon','Confetti','Stemronde','Retro','Bonus','Lichtshow'],historyList=[],spinning=false,angle=0,price=50;
+function draw(){
+let n=prizes.length,step=360/n;
+let slices=prizes.map((p,i)=>{let a=step*Math.PI/360,x=163*Math.sin(a),y=163*Math.cos(a);
+return '<g transform="rotate('+i*step+' 200 200)"><path d="M200 200 L'+(200-x)+' '+(200-y)+' A163 163 0 0 1 '+(200+x)+' '+(200-y)+'Z" fill="'+colors[i]+'" stroke="#ffffff56" stroke-width="1.5"/><text x="200" y="101" transform="rotate(-90 200 101)" text-anchor="middle" fill="white" font-weight="750" font-size="'+(p.length>10?12:15)+'">'+esc(p)+'</text></g>'}).join('');
+$('disc').innerHTML='<svg viewBox="0 0 400 400" role="img" aria-label="Geluksrad met '+n+' even grote vakken"><defs><linearGradient id="rim" x2="0" y2="1"><stop stop-color="#dfcaff"/><stop offset="1" stop-color="#7e68ea"/></linearGradient></defs><circle cx="200" cy="200" r="184" fill="#28204c" stroke="url(#rim)" stroke-width="5"/>'+Array.from({length:36},(_,i)=>'<circle cx="200" cy="27" r="3" fill="#fbe8bc" transform="rotate('+i*10+' 200 200)"/>').join('')+'<g id="rotor" style="transform:rotate('+angle+'deg)">'+slices+'</g><circle cx="200" cy="200" r="40" fill="#19172e" stroke="url(#rim)" stroke-width="5"/><text x="200" y="206" text-anchor="middle" font-weight="900" font-size="18" fill="#fff">OST</text><path d="M181 9 H219 L200 52Z" fill="#ffe59e" stroke="#fff4cc" stroke-width="3" stroke-linejoin="round"/></svg>'
+}
+function wheel(){show('Wheel of Fortune','Zo ziet het rad eruit in je stream. Pas de vakken aan en probeer een testtip.',`
+<div class="grid"><div class="card stage"><div class="between"><span class="pill">OBS-preview</span><small id="cost">${price} punten / draai</small></div><div class="wheel" id="disc"></div>
+<h2 aria-live="polite">${spinning?'Het rad draait…':historyList.length?'Gewonnen · '+esc(historyList[0]):'Wie draait er mee?'}</h2><div class="actions"><button class="primary" id="spin" onclick="spin()">↻ &nbsp; Draai met testtip</button></div></div>
+<div class="card stack" id="prizes"><div class="between"><h2>Vakken</h2><small>${(100/prizes.length).toLocaleString('nl',{maximumFractionDigits:1})}% per vak</small></div>
+${prizes.map((p,i)=>`<div class="prize"><i class="dot" style="background:${colors[i]}"></i><input aria-label="Vak ${i+1}" maxlength="13" value="${esc(p)}" oninput="prizes[${i}]=this.value;draw();validWheel()"><button aria-label="Verwijder vak ${i+1}" class="icon" onclick="prizes.splice(${i},1);angle=0;wheel()" ${prizes.length<=3?'disabled':''}>×</button></div>`).join('')}
+<button onclick="prizes.push('Vak '+(prizes.length+1));angle=0;wheel()" ${prizes.length>=8?'disabled':''}>＋ Vak toevoegen</button>
+<label>Prijs per draai in OST-punten<input id="price" type="number" min="1" value="${price}" oninput="price=this.valueAsNumber;$('cost').textContent=(price||'—')+' punten / draai';validWheel()"></label>
+<small>3 tot 8 vakken · alleen de uitslag wordt getoond.</small></div></div>
+<div class="row item"><small>Laatste uitslagen</small>${historyList.map(p=>'<span class="pill">'+esc(p)+'</span>').join('')||'—'}</div>`);draw();validWheel();if(spinning)document.querySelectorAll('#prizes input,#prizes button').forEach(e=>e.disabled=true)}
+function validWheel(){$('spin').disabled=spinning||!Number.isSafeInteger(price)||price<1||prizes.some(p=>!p.trim())}
+function spin(){if(spinning)return;spinning=true;let i=Math.floor(Math.random()*prizes.length);wheel();$('rotor').getBoundingClientRect();angle+=1440+(360-i*360/prizes.length-angle%360+360)%360;$('rotor').style.transform='rotate('+angle+'deg)';setTimeout(()=>{spinning=false;historyList.unshift(prizes[i]);historyList.length=Math.min(5,historyList.length);if(page===3)wheel()},matchMedia('(prefers-reduced-motion: reduce)').matches?30:2850)}
+const devices=['Virtuele OSSM','Alleen Intiface','OSSM + Intiface'],sites=['Chaturbate','Stripchat','CAM4','BongaCams','MyFreeCams'],menus=['Rustig','Afwisselend','Alleen overlay'];
+let config={device:devices[0],sources:[sites[0]],obs:true,menu:menus[1]},draft=structuredClone(config),step=0,offline=new Set(['OBS Studio']),tested=false;
+function check(){
+const rows=[...[config.device], 'Comfortlimieten',...config.sources,...(config.obs?['OBS Studio']:[])];
+const bad=rows.filter(n=>offline.has(n)),block=bad.some(n=>n!=='OBS Studio'),pct=Math.round(100*(1-bad.length/rows.length));
+show('Pre-stream check','Controleer de gekozen opstelling voor je de demo opent.',`
+<div class="grid"><div class="card"><div class="between"><h2>Verbindingen</h2><span class="pill ${bad.length?'amber':'green'}">${rows.length-bad.length} / ${rows.length} gereed</span></div>
+${rows.map((n,i)=>`<div class="between item"><div class="grow"><b>${n}</b><p class="sub">${offline.has(n)?(n==='OBS Studio'?'Optionele overlay offline':'Verbinding verbroken'):i===1?'Profiel gecontroleerd':i===0?'Demo · geen hardware':n==='OBS Studio'?'Scène beschikbaar':'Testbron actief'}</p></div>${offline.has(n)?`<button onclick="offline.delete('${n}');check()">Herstel</button>`:'<span class="pill green">✓ OK</span>'}</div>`).join('')}
+<div class="actions"><button onclick="offline.add(config.device);tested=false;check()">Storing simuleren</button><button onclick="tested=true;check()">Opnieuw testen</button></div><p class="sub" aria-live="polite">${tested?'Controle voltooid · '+bad.length+' meldingen':''}</p></div>
+<div class="stack"><div class="card stack"><span class="kicker">Showprofiel · ${config.menu}</span><div class="huge">${pct}%</div>${bar(pct,'#64e3bb')}<h2>${block?'Apparaat offline':bad.length?'Klaar zonder overlay':'Alles gereed'}</h2><p class="sub">${block?'Herstel de verbinding om verder te gaan.':bad.length?'Je kunt OBS herstellen of de demo zonder overlay openen.':'Alle aangevinkte onderdelen zijn beschikbaar.'}</p><button class="primary" ${block?'disabled':''} onclick="go(2)">Open mobiele demo →</button><button onclick="step=0;draft=structuredClone(config);go(1)">Opstelling aanpassen</button></div></div></div>`)}
+function wizard(){
+const titles=['Apparaten','Platformen','Showprofiel','Overzicht'];
+const choice=(list,key)=>list.map((v,i)=>`<button class="between full ${draft[key]===v?'primary':''}" onclick="draft.${key}='${v}';wizard()">${v}<span>${draft[key]===v?'✓':'○'}</span></button>`).join('');
+const summary=`<div class="card stack"><span class="kicker">Jouw opstelling</span>${[['Apparatuur',draft.device],['Testbronnen',draft.sources.join(', ')||'Geen'],['Profiel',draft.menu],['OBS-overlay',draft.obs?'Aan':'Uit']].map(([k,v])=>'<div class="item"><small>'+k+'</small><h3>'+v+'</h3></div>').join('')}</div>`;
+show('Instelhulp','Stap '+(step+1)+' van 4 · '+titles[step],`<div class="stack">${bar((step+1)*25)}
+<div class="grid"><div class="card stack"><h2>${['Wat wil je bedienen?','Waar komen je tips binnen?','Kies een startprofiel','Klaar voor de controle?'][step]}</h2>
+${[choice(devices,'device'),sites.map((s,i)=>`<label class="item"><input type="checkbox" ${draft.sources.includes(s)?'checked':''} onchange="this.checked?draft.sources.push(sites[${i}]):draft.sources=draft.sources.filter(s=>s!==sites[${i}]);wizard()"> &nbsp; ${s}</label>`).join('')+'<small>Kies minstens één platform.</small>',choice(menus,'menu')+`<label><input type="checkbox" ${draft.obs?'checked':''} onchange="draft.obs=this.checked;wizard()"> &nbsp; OBS-overlay gebruiken</label>`,'<p>Controleer je keuzes. De startcheck gebruikt deze opstelling tot je de pagina vernieuwt.</p><p class="sub">Alle bronnen en apparaten zijn gesimuleerd.</p>'][step]}
+<div class="actions"><button ${step?'':'disabled'} onclick="step--;wizard()">Terug</button><button class="primary" ${step===1&&!draft.sources.length?'disabled':''} onclick="advance()">${step===3?'Naar startcheck':'Volgende →'}</button></div></div>${summary}</div></div>`)}
+function advance(){if(step<3){step++;wizard()}else{config=structuredClone(draft);tested=false;step=0;go(0)}}
+let queue=[['Wave','Alex',45],['Pulse','Sam',30],['Random','Jo',60]],remaining=34,mode='paused',privacy=false,deleted=null;
+const clock=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+function next(){queue.shift();remaining=queue[0]?.[2]||0;if(!remaining)mode='paused';mobile()}
+function mobile(){
+const current=queue[0],running=mode==='running';
+show('Mobiele bediening','Probeer de knoppen met één hand. Alleen de demoklok loopt.',`
+<div class="phone stack"><div class="between"><span class="pill ${running?'green':'amber'}">${running?'● Actief':mode==='stop'?'■ Gestopt':'Ⅱ Pauze'}</span><button onclick="privacy=!privacy;mobile()">${privacy?'Toon namen':'Verberg namen'}</button></div>
+<div class="actions" style="margin:0"><button class="${running?'pause':'primary'}" ${!current?'disabled':''} onclick="mode=mode==='running'?'paused':mode==='stop'?'paused':'running';mobile()">${running?'Ⅱ Pauze':mode==='stop'?'Ontgrendel':'▶ Hervat'}</button><button class="danger" onclick="mode='stop';mobile()">■ STOP</button></div>
+<div class="card stack"><div class="between"><div><small>Nu actief</small><h2>${current?current[0]+(privacy?'':' · '+current[1]):'Rij is leeg'}</h2></div><b class="huge" id="left">${clock(remaining)}</b></div><div id="progress">${bar(current?100*remaining/current[2]:0)}</div><button ${!current||mode==='stop'?'disabled':''} onclick="next()">Overslaan ⇥</button></div>
+<div><div class="between"><h3>Volgende · ${Math.max(queue.length-1,0)}</h3><small id="duration"></small></div>
+${queue.slice(1).map(([name,user,t],i)=>`<div class="between item"><span class="grow">${name}${privacy?'':' · '+user}</span><small>${clock(t)}</small><button aria-label="Verwijder ${name}" onclick="deleted=[${i+1},queue.splice(${i+1},1)[0]];mobile()">×</button></div>`).join('')||'<p class="sub">Geen wachtende acties</p>'}</div>
+${deleted?'<button onclick="restore()">Verwijdering herstellen</button>':''}<button onclick="queue.push(['Wave','Lou',30]);if(queue.length===1)remaining=30;mobile()">＋ Testtip · 30 sec</button></div>`);updateTime()}
+function restore(){queue.splice(deleted[0],0,deleted[1]);deleted=null;if(!remaining)remaining=queue[0][2];mobile()}
+function updateTime(){$('left').textContent=clock(remaining);$('duration').textContent=clock(queue.slice(1).reduce((a,b)=>a+b[2],remaining))+' totaal';$('progress').innerHTML=bar(queue.length?100*remaining/queue[0][2]:0)}
+setInterval(()=>{if(page===2&&mode==='running'){remaining--;if(remaining<=0)next();else updateTime()}},1000);
+let choices=['Neon','Retro','Minimal'],votes=[12,8,5],question='Welk thema kiezen jullie?',end=0,phase='ready',seconds=60;
+function poll(){
+let sum=votes.reduce((a,b)=>a+b),best=Math.max(...votes),winners=choices.filter((_,i)=>votes[i]===best),closed=phase==='closed',live=phase==='live';
+show('Live stemming','Bekijk de uitslag als kijker en voeg rechts of onderaan teststemmen toe.',`
+<div class="grid"><div class="card stage stack"><div class="between"><span class="pill">OBS-preview</span><span class="pill green" id="time">${closed?'Gesloten':clock(live?Math.max(0,Math.ceil((end-Date.now())/1000)):seconds)}</span></div><h2 id="pollTitle">${esc(question)}</h2>
+${choices.map((c,i)=>`<div class="stack item"><div class="between"><b id="opt${i}">${esc(c)}</b><b>${sum?Math.round(votes[i]*100/sum):0}%</b></div>${bar(sum?votes[i]*100/sum:0,['#af98ff','#64e3bb','#ff95b7'][i])}<div class="between"><small>${10+i} punten</small><small>${votes[i]} stemmen</small></div></div>`).join('')}
+<h3 aria-live="polite">${closed?(!sum?'Geen stemmen':winners.length>1?'Gelijkspel · '+winners.map(esc).join(' / '):'Winnaar · '+esc(winners[0])):sum+' stemmen'}</h3></div>
+<div class="card stack"><h2>${live?'Stemmen ontvangen':closed?'Ronde afgelopen':'Ronde instellen'}</h2>
+${phase==='ready'?`<label>Vraag<input maxlength="60" value="${esc(question)}" oninput="question=this.value;$('pollTitle').textContent=question;validPoll()"></label><label>Looptijd<select onchange="seconds=+this.value;poll()">${[15,30,60,120].map(s=>'<option value="'+s+'" '+(s===seconds?'selected':'')+'>'+s+' seconden</option>').join('')}</select></label>`:''}
+${choices.map((c,i)=>phase==='ready'?`<label>${10+i} punten<input maxlength="25" value="${esc(c)}" oninput="choices[${i}]=this.value;$('opt${i}').textContent=this.value;validPoll()"></label>`:live?`<button onclick="votes[${i}]++;poll()">＋ Stem op ${esc(c)}</button>`:'').join('')}
+${phase==='ready'?'<small>Voorbeeldstand. De echte demoronde begint op nul.</small><button class="primary" id="begin" onclick="votes=[0,0,0];phase=\'live\';end=Date.now()+seconds*1000;poll()">Start stemming</button>':live?'<button class="primary" onclick="phase=\'closed\';poll()">Sluit stemming</button>':'<button class="primary" onclick="phase=\'ready\';votes=[0,0,0];poll()">Nieuwe ronde</button>'}</div></div>`);if(phase==='ready')validPoll()}
+function validPoll(){$('begin').disabled=!question.trim()||choices.some(c=>!c.trim())||new Set(choices.map(c=>c.trim().toLowerCase())).size!==3}
+setInterval(()=>{if(phase==='live'){let t=Math.ceil((end-Date.now())/1000);if(t<=0){phase='closed';if(page===4)poll()}else if(page===4)$('time').textContent=clock(t)}},250)
+const triggers=['Tip ontvangen','Doel bereikt','Wachtrij leeg'],effects=['Toon confetti','Wissel naar scène Neon','Toon bedankkaart','Start stemronde'],platforms=['Alle platformen',...sites];
+let rule={trigger:triggers[0],source:platforms[0],limit:100,actions:[effects[0],effects[2]]},amount=125,source=sites[0],savedRule=null;
+function editor(){
+const tip=rule.trigger===triggers[0];
+show('Visuele regeleditor','Bouw de regel van boven naar beneden. Test hem met een fictieve gebeurtenis.',`
+<div class="grid"><div><div class="node stack" style="--tone:#b99aff"><span class="kicker">01 · Wanneer</span><select aria-label="Gebeurtenis" onchange="rule.trigger=this.value;editor()">${opts(triggers,rule.trigger)}</select></div>
+${tip?`<div class="arrow">↓</div><div class="node stack" style="--tone:#ffc67c"><span class="kicker">02 · Alleen als</span><label>Platform<select onchange="rule.source=this.value;editor()">${opts(platforms,rule.source)}</select></label><label>Minimaal aantal punten<input type="number" min="1" value="${rule.limit}" oninput="rule.limit=this.valueAsNumber;clearTest()"></label></div>`:''}
+${rule.actions.map((a,i)=>`<div class="arrow">↓</div><div class="node stack" style="--tone:#66e8bf"><div class="between"><span class="kicker">0${i+(tip?3:2)} · ${i?'Daarna':'Dan'}</span><div class="row">${i?`<button class="icon" aria-label="Actie omhoog" onclick="move(${i})">↑</button>`:''}${rule.actions.length>1?`<button class="icon" aria-label="Verwijder actie" onclick="rule.actions.splice(${i},1);editor()">×</button>`:''}</div></div><select aria-label="Actie ${i+1}" onchange="rule.actions[${i}]=this.value;editor()">${opts(effects,a)}</select></div>`).join('')}
+<div class="actions"><button ${rule.actions.length>=4?'disabled':''} onclick="rule.actions.push(effects.find(a=>!rule.actions.includes(a)));editor()">＋ Actie toevoegen</button></div></div>
+<div class="card stack"><h2>Proefdraaien</h2>${tip?`<label>Testplatform<select onchange="source=this.value;clearTest()">${opts(sites,source)}</select></label><label>Testtip in punten<input type="number" min="1" value="${amount}" oninput="amount=this.valueAsNumber;clearTest()"></label>`:'<span class="pill">'+rule.trigger+'</span>'}
+<button class="primary" onclick="runRule()">▷ Test regel</button><div class="stack" id="trace" aria-live="polite"></div><button onclick="remember()">Bewaar concept</button>${savedRule?'<button onclick="rule=structuredClone(savedRule);editor()">Herlaad concept</button>':''}<small id="toast"></small><small>Het concept blijft beschikbaar zolang deze pagina open is. De test toont alleen de volgorde van de effecten.</small></div></div>`);clearTest()}
+function move(i){let a=rule.actions;[a[i-1],a[i]]=[a[i],a[i-1]];editor()}
+function clearTest(){$('trace').innerHTML='<small>Klaar voor een test.</small>';$('toast').textContent=''}
+const good=n=>Number.isSafeInteger(n)&&n>0;
+function remember(){if(rule.trigger===triggers[0]&&!good(rule.limit))return $('toast').textContent='Kies een positief geheel aantal punten.';savedRule=structuredClone(rule);editor();$('toast').textContent='✓ Concept bewaard'}
+function runRule(){let tip=rule.trigger===triggers[0],match=!tip||rule.source===platforms[0]||rule.source===source,pass=match&&(!tip||amount>=rule.limit);
+if(tip&&(!good(rule.limit)||!good(amount)))return $('trace').textContent='Gebruik positieve gehele getallen.';
+$('trace').innerHTML='<span class="pill '+(pass?'green':'amber')+'">'+(pass?'Regel uitgevoerd':'Overgeslagen')+'</span><small>'+(!match?'Platform komt niet overeen':tip?source+' · '+amount+(pass?' ≥ ':' < ')+rule.limit+' punten':rule.trigger)+'</small>'+(pass?rule.actions.map((a,i)=>'<div class="item">'+(i+1)+' · '+a+'</div>').join(''):'')}
+go(3);
+</script></html>

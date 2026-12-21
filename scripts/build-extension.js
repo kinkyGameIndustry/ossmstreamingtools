@@ -171,6 +171,7 @@ async function build(browser) {
     await writeFile(join(out, 'public', file.name), html);
     for (const [script, code] of scripts) await writeFile(join(out, 'public', script), code);
   }
+  await cp(join(ROOT, 'public', 'fonts'), join(out, 'public', 'fonts'), { recursive: true });
   await cp(join(ROOT, 'extension', 'client.js'), join(out, 'public', 'client.js'));
 
   const ext = join(out, 'ext');
@@ -197,12 +198,12 @@ await build('firefox');
 // A separate download for the optional local helper. Never bundle live configuration.
 const helperZip = join(DIST, 'ost-helper.zip');
 await rm(helperZip, { force: true });
-execFileSync('zip', ['-q', helperZip,
+execFileSync('zip', ['-qr', helperZip,
   'OST Overlay.command', 'package.json', 'src/overlay-helper.js',
   'src/remote/server.js', 'src/remote/tunnel.js', 'src/server/http.js', 'src/server/api.js',
   'src/server/ws-server.js', 'src/ossm/link.js', 'src/ossm/secure.js',
   'src/lib/bytes.js', 'src/lib/crypto.js', 'src/lib/emitter.js',
-  'public-remote/control.html', 'public/pattern-help.js', 'public/messages.js',
-  'public/overlay.html', 'public/overlay-amounts.js', 'public/client.js',
+  'public-remote/control.html', 'public/machine-view.js', 'public/toy-patterns.js', 'public/live-media.js', 'public/info.js', 'public/info.css', 'public/ossm-rail.webp', 'public/ossm-housing.webp', 'public/messages.js',
+  'public/overlay.html', 'public/overlay-amounts.js', 'public/overlay-layout.js', 'public/overlay-effects.js', 'public/overlay-sounds.js', 'public/obs-scenes.js', 'public/overlay-fonts.css', 'public/fonts', 'public/client.js',
 ], { cwd: ROOT });
 console.log('Helper: ' + helperZip);
