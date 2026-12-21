@@ -66,9 +66,9 @@ For XToys, click **Add XToys connection** for each additional toy. Use a separat
 ### Viewer links with the extension
 
 1. Start **OST Overlay.command** or run `npm run overlay` with Node.js 22 or newer. This one helper also supports OBS. Install cloudflared for public sharing.
-2. In **Tip menu** add an action. Under **Type** select **Control by tipper · OSSM** or **Control by tipper · toy**. For a toy link, enable toys under **OSSM & Toys** and select a default output first. Set the points and minutes, then save.
+2. In **Tip menu** add an action. Choose **Control link** as the reward and use **+** to add the OSSM and the toys it includes. Enable toys under **OSSM & Toys** first. Set the points and minutes, then save.
 3. In the control room choose **Start test tunnel** and confirm. Wait for the Cloudflare address. Approve a control tip and send its private link directly to the tipper. Testing their link yourself claims it on your device.
-4. A toy link controls only the default toy and starts at zero. The lowest of the toy intensity limit, viewer speed limit and comfort speed limit applies. A disconnected viewer loses their input lease. **Take away** ends a turn. Closing the helper or stopping an established tunnel revokes approved links.
+4. Toys start at zero. The maximum you set for a toy in the link and the maximum toy intensity both apply. A disconnected viewer loses their input lease. **Take away** ends a turn. Closing the helper or stopping an established tunnel revokes approved links.
 
 Only the viewer listener is shared. The default local ports are 4747 for OBS and 4849 for viewers. If occupied, the helper tries 4750 and 4850 respectively. Copy the URLs shown after the helper connects. Avoid controlling the same device from two OST sessions.
 
@@ -127,7 +127,7 @@ Keep your configuration files, QR link and terminal output private. The Events A
 
 1. Open **Settings → OBS overlay → Copy OBS URL** in the environment you are going to use.
 2. In OBS choose **Sources → + → Browser**. Paste the full URL, including `#token=…`. Set the source to **1920 × 1080**.
-3. Check in the preview that the overlay responds. Copy the URL again when you switch between test and live.
+3. Check in the preview that the overlay responds. The preview in **Settings → OBS overlay** shows your changes before you save them; OBS follows after **Save all**. Copy the URL again when you switch between test and live.
 
 | Destination | Example on the same computer |
 |---|---|
@@ -136,11 +136,56 @@ Keep your configuration files, QR link and terminal output private. The Events A
 | Your own controls | The **Panel** link from the terminal, with `/panel.html` |
 | A viewer | Only the personal link with `/c/…` from the panel |
 
-`YOUR_TOKEN` is an example. Use the copy button or the **Overlay** link from the terminal. Add options after the token, for example `&side=right&scale=1.2&menu=1`. The tip menu with amounts then appears on every site that shows this OBS source.
+`YOUR_TOKEN` is an example. Use the copy button or the **Overlay** link from the terminal. The options `&side=right`, `&scale=1.2` and `&menu=1` after the token still work: a link with one of them shows the classic corner instead of the layout from the settings.
 
-In **Settings → OBS overlay**, enable **Show tip menu** and choose **Amounts**. **OST points** uses your shared points menu. **Tokens for the overlay site** shows the exact whole-token range for each action using that site's configured factor. Select the site above the OBS URL and copy a separate link for each site's Browser source, or open its overlay window for Window Capture. In token mode, a shared link without a site hides numeric amounts. **Hide amounts** keeps the action names, goal progress bar and latest tips visible while removing their numeric amounts.
+### Design your overlay
+
+**Settings → OBS overlay** starts with a style: **Classic**, **Stage** (OSSM on the left, toys along the bottom), **Bottom bar**, **Side panel**, **Neon** or **Minimal**. Choosing one replaces the layout; **Undo** brings the previous one back. **Save as my style** keeps what is on the preview as your own style, up to 12: give it a name, click it to use it, **Update** replaces it with the current design. Like everything here it is kept after **Save all**. Then change it on the preview:
+
+- Drag an element to move it, and its edges or corners to resize it. It lines up with the margins, the middle and other elements; hold Alt to place it freely, or Shift at a corner to keep the proportions. With the keyboard, the arrow keys move, Shift and the arrow keys resize, and Delete removes.
+- **+** adds an element: Now playing, Goal, Latest tips, Up next, Tip alert, Tip menu, OSSM, Toys, Stroke bar, Text, Picture, Clock or Timer. Click a bubble to change or remove it.
+- **OSSM** shows the machine moving live and can point right, left, up or down. **Own motor color** replaces the purple of the housing. **Ventilation slots** shows or hides the slots in its side. **Text on the motor** puts your name or a few words on it, with its own font and color; it fills the housing and stays upright in every direction. Its size is a slider; under **Viewer links → Your motor** the text has a frame in the preview to drag, turn and stretch it, and two buttons to mirror it. **Vertical text** puts the letters below each other; a second line becomes a second column. Viewers with a control link see the same motor on their page, and you can also change it under **Viewer links → Your motor**. The picture of your attachment is off by default, because everyone in your stream would see it.
+- **Toys** shows the level of each connected toy in its own color, as waves, lines or bars, with or without names. It can include the position of the OSSM. The height of a wave is the level OST sends; the ripple itself is decoration.
+- **Font**: 23 fonts come with the app, so they look the same in OBS on every computer. Choose one for the whole overlay under **For all elements**, and another one for any element with words. **Own text color** does the same for the color: labels and small print follow it a little lighter, amounts and bars keep the colors of the look. They cover Latin letters; other scripts use the font of the computer. Their licenses are in `public/fonts/LICENSES.txt`.
+- **Tip alert** shows who tipped, for a few seconds, one tip after the other. Choose its entrance, how long it stays, whether the amount and the action show, and your own words. It can also announce a goal. Messages of tippers are never shown.
+- **Effects** go over the whole picture: confetti, fireworks, hearts, stars, coins, balloons, bubbles, rose petals, snow, or a surprise. The Tip alert has one for every tip, one for a big tip and one for a goal. An action in **Tip menu** and a goal in **Tip goals** can have their own with **✨**, which then goes first and also plays without a Tip alert.
+- **Sounds** are off until you choose one in the Tip alert. If several sources in OBS show the same overlay, each one plays it.
+- **Text** can have several lines, its own alignment, and can scroll by.
+- **Picture** takes a file, or drop one on the preview. You can keep 12 pictures. They are made smaller on your computer and stored with your settings; an animated GIF keeps moving if it is smaller than about 370 kB.
+- **Clock** shows the time, the date or both, of the computer OBS runs on. **Timer** counts down to a time of the day, such as the end of your show, or up since one.
+
+The layout is made for 1920 × 1080 and scales along with a smaller source. Where nothing is live yet, the preview shows examples. They never appear in OBS.
+
+To show amounts, add **Tip menu** and choose **Amounts**. **OST points** uses your shared points menu. **Tokens for the overlay site** shows the exact whole-token range for each action using that site's configured factor. Select the site above the OBS URL and copy a separate link for each site's Browser source, or open its overlay window for Window Capture. In token mode, a shared link without a site hides numeric amounts. **Hide amounts** keeps the action names, goal progress bar and latest tips visible while removing their numeric amounts.
 
 Does OBS run on another computer? `127.0.0.1` always refers to the computer on which you open the link. On a trusted local network you can set `server.host` to `0.0.0.0`, restart the app and use the local IP address of the app's computer. That also makes the panel reachable on that network. Keep the test environment local.
+
+### Switch scenes with tips
+
+The overlay can switch the scenes of OBS by itself, without a plugin or password. Set it up once in the properties of its Browser source in OBS:
+
+1. Set **Page permissions** to **Advanced access to OBS**.
+2. Switch **Shutdown source when not visible** off.
+3. Add the same source to every scene with **Add Existing**. Do not make a second one.
+
+**Settings → OBS overlay → Scenes** then says *Ready*. This works with a Browser source, not with Window Capture.
+
+- For one action or goal: press **+** in Tip menu or Tip goals and add **OBS scene**. Choose the scene, how long it stays, and whether it switches when the reward starts or as soon as the tip comes in. An action can also be only a scene.
+- For every tip from an amount: switch on **Show a scene for every big tip** under **Scenes**. An action or goal with its own scene goes first. **Try it** shows the scene for five seconds.
+
+After that OBS goes back to the scene you had. If you switch scene yourself in the meantime, OST leaves it there. A new scene replaces the one that is showing.
+
+In the control panel, **OBS scenes** has a button for every scene. One click switches, and it stays there, also when a tip was about to switch back.
+
+### Send tips to other programs
+
+**Settings → Other programs** passes every tip on to up to five other programs, for example to Streamer.bot for your lights or a chat message.
+
+**Streamer.bot:** start its HTTP server under **Servers/Clients → HTTP Server** and make an action. In OST choose **+ Streamer.bot**, **Find actions**, pick the action and choose **Send a test**. The action gets `user`, `site`, `tokens`, `points`, `message`, `action`, `goals` and `test` as arguments, to use as `%user%`, `%tokens%` and so on.
+
+**Other web address:** gets a POST with the same values as JSON, plus `event` and `time`. The address is stored, but never shown again. From the browser extension an `https://` address only works when that service allows it.
+
+For each program you choose from how many OST points, whether the name and message of the tipper go along, and whether test tips are sent too. A tip that does not arrive is reported in the activity log and not sent again. It never holds up the OSSM. These addresses are not in a backup.
 
 ## Safety
 
@@ -149,7 +194,7 @@ Does OBS run on another computer? `127.0.0.1` always refers to the computer on w
 | App started | **Hold**. After confirmation the app uses the OSSM's valid calibration. After a motor stop or first power-up it calibrates first, also with an empty queue |
 | PAUSE (button or space) | The motor stays enabled during a normal pause. The calibration stays valid, action timers stop and tips keep coming in |
 | STOP (button or Esc) | Motor off. **START** plus confirmation calibrates again |
-| Skip current | Ends a normal action. A viewer turn moves to the back with its remaining time. Skipping does not stop the motor |
+| Skip | Ends a normal action. A viewer turn moves to the back with its remaining time. Skipping does not stop the motor |
 | Pause or stop via the M5 remote | Hold. Resume in the panel, or on the remote if *resuming on the remote brings tip control back in* is on |
 | Connection lost, app frozen or crashed | The **firmware** stops the machine by itself (2 s heartbeat). The app stays on hold, also when the connection comes back |
 | Fault on the machine | Hold |
@@ -163,7 +208,7 @@ Set the limits and test them **before** you go live.
 
 Choose **Settings** in the panel and open a category from the side menu, or from the drop-down list on your phone.
 You can switch categories without losing changes. An active depth test stops when you leave Comfort limits.
-Hover over a button for two seconds for an explanation. Tap **?** for a pattern preview.
+An **ⓘ** holds the explanation of what is next to it: hover over it, tap it, or reach it with Tab. Hover over a button for two seconds to see what it does. Tap **?** for a pattern preview.
 **Save all** applies right away to all categories, also during a stream,
 and is stored in the file of the chosen environment. The server checks and clamps everything the page sends.
 
@@ -171,11 +216,47 @@ and is stored in the file of the chosen environment. The server checks and clamp
 |---|---|
 | Comfort limits | Speed, depth range, stroke length, ramp-up and acceleration for mouse control and the depth test |
 | Behavior & queue | Idle behavior, resuming, M5 remote, tips during a pause and maximum queue length |
-| Tip menu | Point range, pattern, motion, duration and what happens on a next tip |
-| Tip goals | Amount per goal and an optional reward |
-| Viewer links | Approval, patterns, mouse control, limits and validity |
+| Tip menu | Point range, a reward built from steps, lines and tools or a control link with its own settings, and what happens on a next tip |
+| Tip goals | Points goal or tip range, and a reward built from steps, lines and tools or a control link with its own settings |
+| Viewer links | What all control links share: attachment, your camera and microphone, approval and validity |
 | Sites | Conversion factor per site when multistreaming |
-| OBS overlay | Position, size, names, latest tips, stroke bar, tip menu and the URL for OBS |
+| Shows & backup | Keep shows and switch between them, and save your settings to a file |
+| Other programs | Pass tips on, such as to Streamer.bot for lights or chat messages |
+| OBS overlay | Six styles, an editor to move, resize, add and remove elements on the preview, colors, names, amounts, the URL for OBS and switching scenes |
+
+### Shows and backup
+
+**Settings → Shows & backup** keeps up to 12 shows. A show is a tip menu with its goals. With the ticks under **Also switches** it also keeps the **OBS overlay**, the **scene for big tips** and the **attachment**. What is not ticked stays as it is when you switch. **Use** loads it and **Save all** makes it active. The progress of the goals stays; choose **Start the goals from 0** for a new show.
+
+**Download backup** saves the parts you tick to a file. It never holds access keys, the control code, the OSSM address, your public address, room names or toy connections. It does hold your own names, texts and pictures. To restore, choose the file, tick what you want and choose **Load these settings**. Nothing changes until **Save all**. Comfort limits are not ticked for you: only load them from your own backup. Toys in a tip menu are found again only where the same toys are connected.
+
+### After the show
+
+**This show** in the control panel adds up the show you are in: the total in tips and OST points, the tokens per site, the **best tippers**, the **most popular actions** and the goals you reached. Anonymous tips count in the totals, but not as a tipper. Test tips are left out unless you tick **Count test tips**.
+
+**Download CSV** saves every tip as a row for a spreadsheet. The file holds the names of your tippers, so keep it private. **Start a new show** sets the overview back to 0; goal progress and the queue stay. After 8 hours without a tip, the next tip starts a new show by itself. Closing the app does not end the show.
+
+**Earlier shows** keeps the totals of your last 60 shows, to compare them and to see which actions bring in the most. Click a show to open it, give it a name or delete it. Single tips of earlier shows are not kept: download the CSV before you start a new show if you want them. The shows hold the names of your best tippers. They stay on this computer, in `config.shows.json` next to `config.json` or in the storage of the extension, and are not in a backup.
+
+### Arranging the control panel
+
+Choose **Edit dashboard** at the top to arrange the panels, and **Done** to fix them in place. Outside editing you cannot move or resize anything by accident.
+
+- **Move** a panel by its title. The others make room; panels snap to a grid and never overlap.
+- **Resize** it at an edge or the corner. Double-click the lower edge for automatic height.
+- **Minimise** it with the arrow on the right. This always works, also without editing. The title then keeps a short status, such as *Queue · 3*.
+- **Remove** it with **×** in its title. **+** at the bottom shows what you can add again. A removed panel still comes back by itself while it needs you: when a toy disconnects, or a viewer waits for your approval.
+- With the keyboard: focus the handle **⠿**, then use the arrow keys to move and Shift with the arrow keys to resize.
+
+You can keep several arrangements, up to 8. While editing, **+ Prepare** and **+ Live** give you one to start from, **+ Save as new** copies what you see. One click on a name at the top switches, also without editing. What you move is kept in the layout that is open. **Standard** belongs to this browser; the others are the same in every browser and can go into a backup. **Reset this layout** puts everything back.
+
+**OSSM live** shows the machine moving along with the real one, with the attachment and motor you chose. The dashed marks **Min** and **Max** on the machine are the depth range: drag one, and choose **Apply** to use it. Until then nothing changes. Open **Comfort limits** there to change the depth range, stroke length, speed and ramp-up during a show. A lower limit works at once, also while the OSSM moves; towards a higher one it builds up gradually. They are the same limits as in **Settings → Comfort limits**.
+
+On a phone or a narrow window the panels are below each other: drag the handle to change the order. **PAUSE**, **STOP** and **START** always stay on top.
+
+### Changing the queue
+
+Drag a waiting action in the panel to another place, or use the arrow keys on its handle. **⤒** moves it to the front and **×** removes it. A removed tip still counts towards the goals; a removed control turn also ends its link. What you put first stays first, also when someone then tips for *Front of queue*.
 
 ### When the queue is empty
 
@@ -183,7 +264,7 @@ In **Settings → Behavior & queue**, choose whether OST slows down and pauses i
 
 A paused control room can override torque for the session under **OSSM → Torque**. This takes priority over each tip or goal setting. Choose **Use tip and global settings** to clear the override. An action set to **Use global setting** follows **Settings → Behavior & queue**. Changes apply when the next OSSM action runs.
 
-Use **Torque during tip control** to keep the machine's setting or to switch Torque on or off on compatible firmware. With Torque enabled, set **Torque force %** to choose the motor output used by the firmware's Torque feature. On older firmware with a separate **Torque** pattern, that pattern still uses its **Sensation** setting.
+Use **Torque during tip control** to keep the machine's setting or to switch Torque on or off on compatible firmware. With Torque enabled, set **Torque force %** to choose the motor output used by the firmware's Torque feature. The separate **Torque** pattern of older firmware is not offered in the lists.
 
 ### Testing depth
 
@@ -205,22 +286,43 @@ pause the motion. Tip control then resumes from the panel.
 
 ## Control by a tipper
 
-A tip menu row of the kind **Control by tipper** (e.g. 300+ points = 3 minutes) lets one
-viewer control the machine themselves through a one-time link.
+A tip menu action or tip goal with the reward **Control link** (e.g. 300+ points = 3 minutes) lets one
+viewer control the OSSM, one or more toys, or both, through a one-time link. Choose with **+** what the
+viewer gets. Every link has its own settings, so a bigger tip can give more. The link of a goal goes to the viewer whose tip reaches it.
 
 1. The tip comes in. The panel shows **dave bought 3 min control** with *Approve / Refuse*
    (or the link is ready right away with automatic approval).
 2. The panel shows the link with *Copy link*. Send it to the tipper in a private message.
-3. The viewer opens the link and sees the remaining time, the machine bar and the allowed patterns. With **?** the viewer sees a motion preview. The animation is a simulation of the pattern.
+3. The viewer opens the link and sees the remaining time, your OSSM moving live and the current mode. Opening **Mode** shows a moving card for each allowed pattern; the movement on the cards is a simulation.
+   While waiting, the page shows how many turns come first and about how long that takes. That is an estimate: your pauses, skipped turns and tips that go to the front change it. Viewers do not see who is before them.
 4. As soon as it is the viewer's turn, play time counts while the page is open. With mouse control via `move`, time counts while dragging. If the viewer is absent, the queue moves on after the configured waiting time.
 5. You can always **Take away** control. Your PAUSE and STOP freeze their control and time. With **RESUME** you give the same viewer control back. With mouse control the viewer has to drag again.
-6. **Skip current** moves the running viewer turn to the end of the queue. The same link and remaining time stay valid. Control is frozen while waiting.
+6. **Skip** moves the running viewer turn to the end of the queue. The same link and remaining time stay valid. Control is frozen while waiting.
+
+### Show your attachment
+
+In **Settings → Viewer links → Attachment on the OSSM**, add up to 12 pictures of what you put on the machine, set the **size**, **rotation** and **position** of each and choose the one viewers see. Each has a frame in the preview: drag it to move, use the round handle to turn and the corners or the slider to resize. Two buttons mirror it left/right or up/down. You can adjust this at any time, also after saving. A plain background is removed, and the picture is made small on your computer. It moves with the rod, to scale, in the live view and on every pattern card. Choose **None** to show the bare machine. Save to apply, also on control pages that are already open. Only viewers with a control link receive the picture. It is in the OBS overlay only if you turn on **Show the attachment** for its OSSM element.
+
+To switch during a stream, click a picture or **None** under **Attachment** in the OSSM panel. It is saved at once, for open control pages and for the overlay.
+
+### What the viewer may do
+
+Each control link has its own settings. Open **Settings → Tip menu** or **Tip goals**, choose **Control link** as the reward and add bubbles with **+**. A bubble is on as long as it is there; click it to change it or remove it:
+
+- **OSSM**: which modes the viewer can choose, whether they set the speed, depth and stroke, the maximum speed, and the start and end of the range. The whole movement stays inside that range and inside your comfort limits.
+- **Toys**: which patterns (Steady, Pulse, Wave, Climb, Tease) the viewer can choose. 100% on their page is the maximum you set for that toy. The patterns apply to all toys of the link.
+- **My webcam**: your camera on the viewer page. Under **Viewer links** you can also show it in the OBS preview in the settings (on by default) and, separately, in the OBS link (off by default).
+- **Viewers cam**: the viewer can share their camera. You see it in the panel; it never goes to OBS.
+- **Live sound**: one way in either direction, or both ways.
+- **Live chat**, which you answer in the panel.
+
+Camera, sound and chat are off until you add their bubble. You then turn on your camera and microphone yourself under **Live with the viewer** in the panel, and the viewer does the same on their page. To skip that step, choose your camera and microphone once under **Settings → Viewer links → My camera and microphone** and tick that they turn on at every viewer turn. They go off again after the turn. This is stored in that browser, and the control panel must be open in it. Picture and sound only pass during a running turn: PAUSE, STOP and **Take away** cut them. They go through the same server and tunnel as the link, not directly between the two computers, so the viewer does not get your IP address from them. In return the picture has a low frame rate and sound arrives with a delay. The viewer's voice plays on your computer: if OBS captures desktop sound, your stream hears it too.
 
 ### Speed and mouse control
 
 With a pattern, the viewer chooses the speed as a percentage of the allowed speed. The lower of the viewer limit and your comfort limit applies. With a viewer limit of 35% and a comfort limit of 50%, the slider at 100% therefore equals 35% of the machine speed. **Motion** shows the actual speed in mm/s, which varies during a stroke. Depth and stroke can be made available separately.
 
-Turn on **Settings → Viewer links → Allow mouse control** and save. The viewer chooses **Mouse control**, holds the mouse or a finger down on the machine bar and drags within the colored range. The position sets the target. The speed slider disappears and **Max follow speed** shows the upper limit. Let go to stop sending new targets. Choose a pattern to switch back.
+Turn on **Mouse control** in the **OSSM** bubble of the control link and save. The viewer chooses **Mouse control**, holds the mouse or a finger down on the machine bar and drags within the colored range. The position sets the target. The speed slider disappears and **Max follow speed** shows the upper limit. Let go to stop sending new targets. Choose a pattern to switch back.
 
 Firmware with `manual: true` and `move` can accept a new target while the machine is still moving and holds the last target. Older firmware uses **Simple Stroke** and pauses when you let go, which can feel jerkier. With suitable firmware you also set the acceleration for mouse control and the depth test under **Comfort limits**.
 
@@ -250,12 +352,20 @@ more tokens with the example menu, approve in the panel, and click *Open the new
 
 ## Tip menu and goals
 
-- `tipMenu`: per item `min`/`max` (OST points), `pattern` (the name as the machine reports it, e.g.
-  `"Teasing Pounding"`), `speed`/`depth`/`stroke` (0..1), `sensation` (-1..1), `seconds`, and `mode`:
+- `tipMenu`: per item `min`/`max` (OST points), the reward as `steps` (see `goals` below), and `mode`. With `type: "control"` the item is a control link with `seconds`, `ossm` and/or `toys`. Items from before steps existed, with `pattern`, `speed`, `depth`, `stroke`, `sensation` and `seconds`, still work; saving the settings turns them into steps. `mode` is one of:
   - `queue`: at the back of the queue;
+  - `front`: next in the queue, after the current action and earlier `front` tips;
   - `replace`: replaces the current action;
   - `stack`: the same action that is already running gets extra time.
-- `goals`: consecutive targets in OST points. With `action`, an action is queued as soon as the goal is reached.
+- `goals`: each goal has a `name`, a trigger and an optional reward.
+  - `tokens`: a points goal. It is reached once, when all tips together get there. These goals follow each other.
+  - `min`/`max` instead of `tokens`: a range. It runs every time a single tip is worth that many OST points. A tip menu action for the same amount also runs. Ranges do not show in the goal progress.
+  - `steps`: the reward, a list of steps that run one after another. A step is a list of lines that start together, each with its own `seconds`, a `move` (`pattern`, `speed`, `depth`, `stroke`, `sensation` and optional torque) and/or `toys` (`id`, `name`, `intensity`). The next step starts when the longest line is done. A step has at most one movement and uses each toy once. Build these in **Settings → Tip goals**.
+  - `control` instead of `steps`: a control link for the viewer whose tip reaches the goal, with `seconds`, `ossm` (`{}`) and/or `toys` (`id`, `name`, `intensity` as the maximum), and `viewer`.
+- `viewer` of a control link, in a goal or a tip menu action: the settings of that link (`allow`, `manual`, `speedSlider`, `patterns`, `toyPatterns`, `maxSpeed`, `minDepth`, `maxDepth`, `maxStroke`, `speed`, `depth`, `stroke`, `webcam`, `viewerCam`, `audio`, `chat`). A link without `viewer`, from before this existed, uses the same keys of `remoteControl`.
+  - `action`: a reward of a single action, from before steps existed. It still works; saving the settings turns it into one step.
+- `goalSort`: `manual`, `points` (a range counts from its minimum) or `name`. The settings page keeps the goals in this order. Points goals follow each other, so their order decides at which total each one is reached.
+- `scene` of an action or goal: `name`, `seconds` and `at` (`start` of the reward, or when the `tip` comes in). `tipScene`: `name`, `seconds` and `from` (OST points) for every tip from that amount.
 - `idle`: optional. An action for when the queue is empty, otherwise the machine pauses.
 - `sites.<site>.tokenValue`: conversion factor when you stream on several sites at once.
 
@@ -283,6 +393,7 @@ The available patterns come from the connected firmware. After a firmware change
 | Tips come in, but the machine waits | Read the message at the top of the panel. Check the queue, the token range and whether you need to resume after a pause or fault |
 | `EADDRINUSE` on start | Quit the previous session with **Ctrl+C**. Live and test also share the viewer port `4849` |
 | OBS shows nothing | Open the panel from the terminal and copy the OBS URL again. Check the port and the full token |
+| OBS does not switch scene | Look at **Settings → OBS overlay → Scenes** and at the activity log. Check **Page permissions** and whether the source is in the scene you are in |
 | Viewer link starts with `127.0.0.1` | Start the test tunnel, wait for the public address and copy the personal link again |
 | Test tunnel does not start | Check `cloudflared --version` and the error message in the terminal. Check whether an existing cloudflared configuration blocks Quick Tunnels |
 | Mouse control is missing or stutters | Check the switch, a usable depth range, **Simple Stroke** and firmware support for `move`. Compare locally with the tunnel using a new test link |

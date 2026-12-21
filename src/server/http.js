@@ -16,15 +16,22 @@ export const TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
 };
 const MAX_BODY = 64 * 1024;
+const MAX_MEDIA = 128 * 1024; // a camera picture and some sound
+const MAX_SETTINGS = 5 * 1024 * 1024; // the settings hold the pictures of attachments and the overlay
 
 export function startHttpServer({ app, tunnel, host, port, token, publicDir }) {
   const clients = new Set();
   const sse = (event, data) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   const hub = createEventHub(app, (event, data) => {
     const line = sse(event, data);
-    for (const res of clients) res.write(line);
+    for (const res of clients) {
+      // A page that falls behind skips camera pictures
+      if (event !== 'webcam' || res.writableLength < 200_000) res.write(line);
+    }
   });
   const handle = createApi({ app, tunnel });
 
@@ -56,7 +63,7 @@ export function startHttpServer({ app, tunnel, host, port, token, publicDir }) {
         const path = url.pathname.slice(4);
         const body = path === '/firmware/upload' && req.method === 'POST'
           ? await readRaw(req, MAX_FIRMWARE)
-          : await readBody(req);
+          : await readBody(req, path.startsWith('/settings') ? MAX_SETTINGS : path === '/media' ? MAX_MEDIA : MAX_BODY);
         const result = await handle({ method: req.method, path, body });
         return send(res, result.status, result.body);
       }
@@ -94,12 +101,12 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-async function readBody(req) {
+async function readBody(req, limit) {
   let size = 0;
   const chunks = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY) throw new Error('body too large');
+    if (size > limit) throw new Error('body too large');
     chunks.push(chunk);
   }
   if (!chunks.length) return null;

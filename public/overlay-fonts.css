@@ -1,0 +1,24 @@
+/* The fonts of the OBS overlay, for the overlay and the settings page. Loaded only when used. Names: FONTS in overlay-layout.js. */
+@font-face { font-family:ost-rounded; src:url(fonts/nunito.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-serif; src:url(fonts/playfair-display.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-hand; src:url(fonts/caveat.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-mono; src:url(fonts/space-mono.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-poster; src:url(fonts/anton.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-montserrat; src:url(fonts/montserrat.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-poppins; src:url(fonts/poppins.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-fredoka; src:url(fonts/fredoka.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-oswald; src:url(fonts/oswald.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-bebas; src:url(fonts/bebas-neue.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-abril; src:url(fonts/abril-fatface.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-cinzel; src:url(fonts/cinzel.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-pacifico; src:url(fonts/pacifico.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-lobster; src:url(fonts/lobster.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-dancing; src:url(fonts/dancing-script.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-marker; src:url(fonts/permanent-marker.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-bangers; src:url(fonts/bangers.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-neon; src:url(fonts/tilt-neon.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-monoton; src:url(fonts/monoton.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-orbitron; src:url(fonts/orbitron.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-audiowide; src:url(fonts/audiowide.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-pixel; src:url(fonts/press-start-2p.woff2) format('woff2'); font-weight:100 900; font-display:swap; }
+@font-face { font-family:ost-creepster; src:url(fonts/creepster.woff2) format('woff2'); font-weight:100 900; font-display:swap; }

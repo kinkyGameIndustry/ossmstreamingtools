@@ -71,6 +71,8 @@ function sendOverlay(socket, event, data) {
 
 function broadcast(event, data, to) {
   channel.postMessage({ kind: 'event', event, data, to });
+  // The helper serves the OBS link: it only gets the camera when that is switched on
+  if (event === 'webcam' && !app.engine.remote.settings.webcamObs) return;
   if (overlay.socket?.readyState === WebSocket.OPEN && event !== 'log') sendOverlay(overlay.socket, event, data);
 }
 
@@ -95,7 +97,8 @@ function connectOverlay() {
     if (event === 'viewer') {
       const result = viewers.handle(request);
       socket.send(JSON.stringify(['viewer-result', { id: request.id, result }]));
-    } else if (event === 'tunnel') {
+    } else if (event === 'obs') app.obsReport(request);
+    else if (event === 'tunnel') {
       if (tunnelState?.url && !request.url) viewers.disconnect();
       tunnelState = request;
       app.engine.remote.helperPort = request.viewerPort === 4850 ? 4850 : 4849;
@@ -112,11 +115,13 @@ function connectOverlay() {
   };
 }
 
-function start({ config, overlayToken }) {
+function start({ config, shows, overlayToken }) {
   const log = (level, message) => (level === 'error' ? console.error : console.log)(`[${level}] ${message}`);
   app = createApp({
     config,
     saveConfig: async () => postMessage({ type: 'save', config: JSON.parse(JSON.stringify(config)) }),
+    shows,
+    saveShows: async (data) => postMessage({ type: 'save-shows', shows: data }),
     log,
     upload,
     features: { viewerLinks: true, pageTips: true },

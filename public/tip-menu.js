@@ -1,11 +1,16 @@
+import { actionSteps, controlLine } from './goal-steps.js';
+import { effectSelect } from './overlay-effects.js';
 import { tokenRange } from './overlay-amounts.js';
+import { createStepEditor, el, iconButton } from './step-editor.js';
+import { ownOptions } from './viewer-options.js';
 
-const modes = {
-  queue: ['Queue', 'Wait for earlier actions to finish.'],
-  replace: ['Replace', 'Take over from the current regular action.'],
-  stack: ['Add time', 'Extend this action if it is already running. Otherwise join the queue.'],
+const MAX_ITEMS = 50;
+const MODES = {
+  queue: ['Queue', 'Waits for earlier actions to finish'],
+  front: ['Front of queue', 'Runs next, after the current action and earlier tips with this setting'],
+  replace: ['Replace', 'Takes over from the current regular action'],
+  stack: ['Add time', 'Extends this action if it already runs, otherwise joins the queue'],
 };
-const percent = value => Math.round(value * 100) + '%';
 const range = ({ min, max }) => min === max ? String(min) : min + '–' + max;
 
 export function nextRange(items, width = 25) {
@@ -27,102 +32,93 @@ export function rangeIssue(items, item) {
   return other ? 'Overlaps with ' + (other.name || range(other)) : '';
 }
 
-export function setupTipMenu({ settings, actionRow, controlRow, toyActionEditor, viewerLinks, firstPattern, markDirty }) {
-  const $ = id => document.getElementById(id);
-  const menu = $('menu');
+/** The effect on the overlay when this action or goal runs. */
+export function ownEffect(item, markDirty) {
+  const select = effectSelect('Effect on the overlay', item.effect ?? '', (value) => {
+    if (value) item.effect = value;
+    else delete item.effect;
+    markDirty();
+  }, { '': '✨ Standard' });
+  select.title = 'The effect over your stream. Standard: as set in the Tip alert of the OBS overlay';
+  return select;
+}
+
+/** The tip menu page. `settings()` is the settings draft. */
+export function setupTipMenu({ settings, patterns, patternDetails, loadToys, loadObs, markDirty, viewerLinks }) {
+  const $ = (id) => document.getElementById(id);
+  const list = $('menu');
   const site = $('menu-site');
   const amount = $('menu-amount');
-  const newAction = () => ({ name: 'New action', pattern: firstPattern(), speed: 0.3, depth: 0.6,
-    stroke: 0.5, sensation: 0, seconds: 30, mode: 'queue' });
+  let cards = new Map(); // item -> its card
+  const editor = createStepEditor({ settings, patterns, patternDetails, loadToys, loadObs, markDirty, render, onValue: refresh, list });
+  const { change } = editor;
+  const isControl = (item) => item.type === 'control';
 
-  function describeOutputs(item) {
-    if (!item) return 'No reward';
-    if (item.type === 'control') return item.toyControl ? 'Viewer · default toy' : 'Viewer · OSSM';
-    const { toys, limits } = settings();
-    const limited = (value, limit) => value > limit ? percent(value) + ' (limited to ' + percent(limit) + ')' : percent(value);
-    const outputs = [];
-    if (toys.route !== 'toys') outputs.push(item.ossmEnabled === false ? 'OSSM off'
-      : item.pattern + ' · ' + limited(item.speed, limits.maxSpeed) + ' speed');
-    if (toys.route !== 'ossm') outputs.push(item.toyOutputs === undefined
-      ? 'Default toy · ' + limited(item.toyIntensity ?? item.speed, toys.maxIntensity)
-      : item.toyOutputs.map(o => o.name + ' ' + limited(o.intensity, toys.maxIntensity)).join(', ') || 'No toys');
-    if (item.ossmEnabled !== false && toys.route !== 'toys' && item.torqueMode) {
-      outputs.push(item.torqueMode === 'on' ? 'Torque ' + item.torqueOutput + '%' : 'Torque off');
-    }
-    return outputs.join('  /  ');
+  function pointsInput(item, key, label) {
+    const input = el('input', { type: 'number', min: 1, max: 1_000_000, step: 1, value: item[key], label });
+    input.oninput = () => { item[key] = Number(input.value); markDirty(); refresh(); };
+    return input;
   }
 
-  function torqueFields(item) {
-    const torque = document.createElement('div');
-    torque.className = 'row torque-fields';
-    torque.innerHTML = `<label>Torque<select data-k="torqueMode"><option value="">Use global setting</option>
-      <option value="on">On</option><option value="off">Off</option></select></label>
-      <label>Force %<input type="number" data-k="torqueOutput" min="5" max="100" step="1"></label>`;
-    const mode = torque.querySelector('select');
-    const force = torque.querySelector('input');
-    mode.value = item.torqueMode ?? '';
-    force.value = item.torqueOutput ?? settings().behavior.torqueOutput;
-    force.parentElement.hidden = mode.value !== 'on';
-    mode.onchange = () => {
-      item.torqueMode = mode.value;
-      force.parentElement.hidden = mode.value !== 'on';
-      item.torqueOutput = Number(force.value);
-      markDirty();
-    };
-    force.oninput = () => {
-      item.torqueOutput = Math.max(5, Math.min(100, Number(force.value)));
-      markDirty();
-    };
-    return torque;
+  function add(item) {
+    const items = settings().tipMenu;
+    if (items.length >= MAX_ITEMS) return null;
+    const bounds = nextRange(items, item.max - item.min + 1);
+    if (!bounds) { alert('The last action reaches 1,000,000 points. Lower its maximum to make room.'); return null; }
+    items.push(Object.assign(item, bounds));
+    return item;
   }
 
-  function deviceFields(body, row, item) {
-    const { toys } = settings();
-    const motion = document.createElement('fieldset');
-    motion.className = 'motion-fields';
-    motion.innerHTML = '<legend>OSSM movement</legend><div class="row"></div>';
-    for (const key of ['pattern', 'speed', 'depth', 'stroke', 'sensation']) {
-      motion.lastChild.append(row.querySelector('[data-k=' + key + ']').parentElement);
-    }
-    for (const box of motion.querySelectorAll('input[type=number]')) {
-      const slider = document.createElement('input');
-      slider.type = 'range';
-      for (const key of ['min', 'max', 'step', 'value']) slider[key] = box[key];
-      slider.setAttribute('aria-label', box.parentElement.textContent);
-      slider.oninput = () => { box.value = slider.value; box.oninput(); };
-      box.addEventListener('input', () => { slider.value = box.value; });
-      box.before(slider);
-    }
-    motion.append(torqueFields(item));
-    const switcher = document.createElement('label');
-    switcher.className = 'check';
-    switcher.innerHTML = '<input type="checkbox" data-k="ossmEnabled"> Run OSSM for this action';
-    const check = switcher.firstChild;
-    check.checked = item.ossmEnabled !== false;
-    const editor = toys.route !== 'ossm' ? toyActionEditor(item) : null;
-    function sync() {
-      motion.hidden = toys.route === 'toys' || !check.checked;
-      if (editor) editor.syncSpeed(motion.hidden);
-    }
-    check.onchange = () => {
-      item.ossmEnabled = check.checked;
-      if (!check.checked && item.toyIntensity === undefined) item.toyIntensity = item.speed;
-      sync();
-      markDirty();
-    };
-    if (toys.route !== 'toys') {
-      if (toys.route === 'both' || !check.checked) body.append(switcher);
-      body.append(motion);
-    }
-    if (editor) {
-      body.append(editor);
-      body.closest('details').ontoggle = event => {
-        if (event.currentTarget.open) editor.open = true;
-      };
-    }
-    sync();
+  function show(item) {
+    const card = cards.get(item);
+    card.scrollIntoView({ block: 'center' });
+    card.querySelector('.goal-name').select();
   }
 
+  function card(item, i) {
+    const items = settings().tipMenu;
+    const name = el('input', { type: 'text', className: 'goal-name', maxLength: 40, value: item.name, label: 'Action name' });
+    name.oninput = () => { item.name = name.value; markDirty(); refresh(); };
+    const mode = el('select', { label: 'With multiple tips', onchange: () => { item.mode = mode.value; markDirty(); refresh(); } });
+    for (const [key, [text]] of Object.entries(MODES)) if (!isControl(item) || key !== 'stack') mode.add(new Option(text, key));
+    mode.value = item.mode ?? 'queue';
+    const reward = el('select', { label: 'Reward', onchange: () => {
+      const { name: title, min, max, effect, scene } = item;
+      const line = editor.newLine();
+      const next = reward.value === 'control'
+        ? { type: 'control', name: title, min, max, mode: 'queue', seconds: 180, toys: [] }
+        : { type: 'action', name: title, min, max, mode: 'queue', steps: [[line]] };
+      if (effect) next.effect = effect;
+      if (scene) next.scene = scene;
+      items[items.indexOf(item)] = next;
+      editor.openMenu(reward.value === 'control' ? next : line);
+    } }, new Option('Actions', 'action'), new Option('Control link', 'control'));
+    reward.value = isControl(item) ? 'control' : 'action';
+    reward.hidden = !viewerLinks();
+    return el('div', { className: 'goal-card' },
+      el('div', { className: 'goal-head' }, el('span', { className: 'goal-number', textContent: i + 1 }), name,
+        el('div', { className: 'goal-points' }, pointsInput(item, 'min', 'From points'), '–', pointsInput(item, 'max', 'Up to points'),
+          el('span', { className: 'goal-amount' })),
+        reward, mode, ownEffect(item, markDirty),
+        el('span', { className: 'goal-tools' },
+          ...(isControl(item) ? [] : [editor.addStepButton(item)]),
+          iconButton('⧉', 'Duplicate', () => {
+            const copy = add({ ...structuredClone(item), name: item.name.slice(0, 33) + ' (copy)' });
+            if (!copy) return;
+            change({});
+            show(copy);
+          }, items.length >= MAX_ITEMS),
+          iconButton('×', 'Remove', () => {
+            if (!confirm(`Remove “${item.name}” from the tip menu?`)) return;
+            items.splice(items.indexOf(item), 1);
+            change({});
+          }))),
+      el('p', { className: 'goal-issue' }),
+      ...editor.sceneRow(item),
+      isControl(item) ? editor.controlRow(item) : editor.stepList(item));
+  }
+
+  /** Everything that depends on typed values, without rebuilding the inputs. */
   function refresh() {
     if (!settings()) return;
     const { tipMenu: items, sites } = settings();
@@ -131,25 +127,17 @@ export function setupTipMenu({ settings, actionRow, controlRow, toyActionEditor,
     const { points, matches } = preview(items, Number(amount.value), factor);
     const result = matches.length > 1 ? 'Overlapping actions' : matches.length ? matches[0].name : 'No action';
     $('menu-match').textContent = valid ? (site.value ? points + ' pts → ' : '') + result : 'Enter a whole amount';
-    $('menu-count').textContent = items.length + ' / 50 actions';
-    $('add-item').disabled = items.length >= 50;
-    for (const [i, item] of items.entries()) {
-      const card = menu.children[i];
-      const set = (key, value) => { card.querySelector('.' + key).textContent = value; };
-      const mode = modes[item.mode] ?? modes.queue;
+    $('menu-count').textContent = `${items.length} / ${MAX_ITEMS} actions`;
+    $('add-item').disabled = items.length >= MAX_ITEMS;
+    for (const item of items) {
+      const node = cards.get(item);
       const issue = rangeIssue(items, item);
       const tokens = site.value && !issue ? tokenRange(item.min, item.max, factor) : null;
-      card.dataset.invalid = Boolean(issue);
-      card.dataset.match = valid && matches.includes(item);
-      set('menu-points', range(item) + ' pts');
-      set('menu-tokens', site.value && !issue ? (tokens ? range(tokens) + ' tokens' : 'Unreachable') : '');
-      set('menu-name', item.name || 'Name missing');
-      set('menu-output', describeOutputs(item));
-      set('menu-time', item.seconds + ' s');
-      set('menu-mode', mode[0]);
-      set('menu-warning', issue);
-      set('mode-help', mode[1]);
-      card.querySelector('.duplicate').disabled = items.length >= 50;
+      node.dataset.invalid = Boolean(issue);
+      node.dataset.match = valid && matches.includes(item);
+      node.querySelector('.goal-issue').textContent = issue;
+      node.querySelector('.goal-amount').textContent = 'pts' + (site.value && !issue ? ` · ${tokens ? range(tokens) + ' tokens' : 'unreachable'}` : '');
+      node.querySelector('[aria-label="With multiple tips"]').title = (MODES[item.mode] ?? MODES.queue)[1];
     }
   }
 
@@ -157,99 +145,42 @@ export function setupTipMenu({ settings, actionRow, controlRow, toyActionEditor,
     const items = settings().tipMenu;
     for (const [i, item] of items.entries()) {
       const issue = rangeIssue(items, item);
-      if (item.type === 'control' && (item.toyControl ? settings().toys.route === 'ossm' : settings().toys.route === 'toys')) {
-        return 'Tip menu line ' + (i + 1) + ' · Choose a viewer device enabled in OSSM & Toys.';
-      }
-      if (issue) return 'Tip menu line ' + (i + 1) + ' · ' + issue;
+      if (issue) return `Tip menu line ${i + 1} · ${issue}`;
     }
+    return undefined;
   }
 
-  function add(source) {
-    const items = settings().tipMenu;
-    if (items.length >= 50) return;
-    const bounds = nextRange(items, source ? source.max - source.min + 1 : 25);
-    if (!bounds) return alert('The last action reaches 1,000,000 points. Lower its maximum to make room.');
-    const item = source ? structuredClone(source) : newAction();
-    if (source) item.name = source.name.slice(0, 33) + ' (copy)';
-    items.push(Object.assign(item, bounds));
-    markDirty();
-    render(items.length - 1);
-    const name = menu.lastElementChild.querySelector('[data-k=name]');
-    name.select();
-    name.scrollIntoView({ block: 'center' });
-  }
-
-  function render(expand = -1) {
-    const { tipMenu: items, toys } = settings();
-    menu.replaceChildren();
-    for (const [i, item] of items.entries()) {
-      const card = document.createElement('details');
-      card.open = expand === i;
-      card.innerHTML = `<summary><span class="menu-line">
-        <span><b class="menu-points"></b><small class="menu-tokens"></small></span>
-        <span><b class="menu-name"></b><small class="menu-output"></small></span>
-        <span><b class="menu-time"></b><small class="menu-mode"></small></span>
-        <strong class="menu-warning"></strong></span></summary>
-        <div class="action-body"><div class="menu-tools">
-          <label>Type <select><option value="action">Pattern</option><option value="control">Control by tipper</option></select></label>
-          <button type="button" class="duplicate">Duplicate</button>
-        </div></div>`;
-      const body = card.querySelector('.action-body');
-      const control = item.type === 'control';
-      const type = body.querySelector('select');
-      type.parentElement.hidden = !viewerLinks();
-      if (toys.route !== 'ossm' || item.toyControl) type.add(new Option('Control by tipper · toy', 'toy'));
-      type.options[1].textContent = 'Control by tipper · OSSM';
-      type.options[1].disabled = toys.route === 'toys';
-      type.value = control ? (item.toyControl ? 'toy' : 'control') : 'action';
-      type.onchange = () => {
-        items[i] = { ...(type.value === 'action' ? newAction() : {
-          type: 'control', toyControl: type.value === 'toy', seconds: control ? item.seconds : 180, mode: 'queue' }),
-          name: item.name, min: item.min, max: item.max };
-        markDirty();
-        render(i);
-      };
-      const remove = () => {
-        if (!confirm('Remove “' + item.name + '” from the tip menu?')) return;
-        items.splice(i, 1);
-        markDirty();
-        render();
-      };
-      const row = control ? controlRow(item, remove) : actionRow(item, { amounts: true, remove: true, onRemove: remove });
-      const tools = body.querySelector('.menu-tools');
-      tools.append(row.querySelector('.remove'));
-      tools.querySelector('.remove').onclick = remove;
-      tools.querySelector('.duplicate').onclick = () => add(item);
-      const group = (title, keys) => {
-        const section = document.createElement('fieldset');
-        section.innerHTML = '<legend></legend><div class="row"></div>';
-        section.querySelector('legend').textContent = title;
-        for (const key of keys) section.lastChild.append(row.querySelector('[data-k=' + key + ']').parentElement);
-        body.append(section);
-        return section;
-      };
-      group('Tip amount', ['name', 'min', 'max']);
-      const timing = group('Timing', [control ? 'minutes' : 'seconds', 'mode']);
-      timing.insertAdjacentHTML('beforeend', '<p class="hint mode-help"></p>');
-      if (!control) deviceFields(body, row, item);
-      if (control && !item.toyControl) body.append(torqueFields(item));
-      if (item.toyControl) {
-        const note = document.createElement('p');
-        note.className = 'hint';
-        note.textContent = 'The viewer adjusts the default toy from zero up to the lower of your viewer speed and toy intensity limits. The OSSM stays still.';
-        body.append(note);
+  function render() {
+    const { tipMenu: items, toys, remoteControl } = settings();
+    for (const item of items) {
+      if (isControl(item)) {
+        if (!Array.isArray(item.toys)) {
+          Object.assign(item, controlLine(item, remoteControl.maxSpeed));
+          for (const key of ['toyControl', 'torqueMode', 'torqueOutput']) delete item[key];
+        }
+        ownOptions(item, remoteControl);
+      } else if (!item.steps) {
+        item.steps = actionSteps(item, toys.route);
+        for (const key of Object.keys(item)) if (!['type', 'name', 'min', 'max', 'mode', 'steps', 'effect', 'scene'].includes(key)) delete item[key];
       }
-      menu.append(card);
     }
-    if (!items.length) menu.innerHTML = '<p class="hint">No actions yet. Tips still count towards goals.</p>';
+    cards = new Map(items.map((item, i) => [item, card(item, i)]));
+    list.replaceChildren(...cards.values());
+    if (!items.length) list.innerHTML = '<p class="hint">No actions yet.</p>';
     refresh();
   }
-  $('add-item').onclick = () => add();
+
+  $('add-item').onclick = () => {
+    const line = editor.newLine();
+    const item = add({ type: 'action', name: 'New action', min: 1, max: 25, mode: 'queue', steps: [[line]] });
+    if (!item) return;
+    editor.openMenu(line);
+    show(item);
+  };
   $('menu-sort').onclick = () => {
     settings().tipMenu.sort((a, b) => a.min - b.min);
-    markDirty();
-    render();
+    change();
   };
-  menu.oninput = menu.onchange = site.onchange = amount.oninput = refresh;
-  return { render, refresh, validate, deviceFields, describeOutputs };
+  site.onchange = amount.oninput = refresh;
+  return { render, refresh, validate };
 }

@@ -19,13 +19,17 @@ import { sameText } from './lib/bytes.js';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = join(ROOT, 'public');
 // Only the files the overlay needs
-const FILES = new Set(['/overlay.html', '/client.js', '/messages.js', '/overlay-amounts.js']);
+const FONT = /^\/fonts\/[a-z0-9-]+\.woff2$/;
+const FILES = new Set(['/overlay-fonts.css', '/overlay.html', '/client.js', '/messages.js', '/overlay-amounts.js', '/overlay-layout.js', '/overlay-effects.js', '/overlay-sounds.js', '/obs-scenes.js', '/machine-view.js', '/ossm-rail.webp', '/ossm-housing.webp']);
 const HOST = process.env.HOST ?? '127.0.0.1';
 let port = Number(process.env.PORT ?? 4747);
 
 let token = null; // the token of the extension that pushes, also needed by OBS
 let pusher = null;
-const latest = new Map(); // event -> data, for an overlay that connects later
+// Kept for an overlay that connects later, and what only passes through
+const KEPT = ['snapshot', 'motion', 'toys', 'attachment', 'pictures'];
+const PASSING = ['tip', 'ping', 'webcam', 'obs-scene'];
+const latest = new Map(); // event -> data
 const clients = new Set();
 
 // Viewer traffic has a separate loopback listener. Only that listener can be tunnelled.
@@ -74,7 +78,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { disconnec
 
 const sse = (event, data) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 function broadcast(event, data) {
-  if (event === 'snapshot' || event === 'motion') latest.set(event, data);
+  if (KEPT.includes(event)) latest.set(event, data);
   const line = sse(event, data);
   for (const res of clients) res.write(line);
 }
@@ -92,8 +96,24 @@ const server = createServer(async (req, res) => {
     req.on('close', () => clients.delete(res));
     return;
   }
+  // The overlay in OBS reports its scenes: the only thing a page here may send
+  if (url.pathname === '/api/obs' && req.method === 'POST') {
+    let status = token && sameText(String(req.headers['x-token'] ?? ''), token) ? 200 : 401;
+    try {
+      const chunks = [];
+      let size = 0;
+      for await (const chunk of req) {
+        size += chunk.length;
+        if (size > 64 * 1024) throw new Error('too large');
+        chunks.push(chunk);
+      }
+      if (status === 200) pusher?.sendText(JSON.stringify(['obs', JSON.parse(Buffer.concat(chunks).toString('utf8'))]));
+    } catch { status = 400; }
+    res.writeHead(status, { 'content-type': 'application/json' });
+    return res.end('{}');
+  }
   const path = url.pathname === '/' ? '/overlay.html' : url.pathname;
-  if (!FILES.has(path)) {
+  if (!FILES.has(path) && !FONT.test(path)) {
     res.writeHead(404);
     return res.end();
   }
@@ -115,7 +135,7 @@ server.on('upgrade', (req, socket) => {
     socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
     return;
   }
-  const connection = acceptUpgrade(req, socket);
+  const connection = acceptUpgrade(req, socket, 5 * 1024 * 1024); // the pictures of the overlay come in one message
   if (!connection) return;
   if (pusher) disconnect();
   pusher?.close();
@@ -139,7 +159,7 @@ server.on('upgrade', (req, socket) => {
         requests.delete(data.id);
       } else if (event === 'tunnel-start') notifyTunnel(viewerError || tunnel.start());
       else if (event === 'tunnel-stop') tunnel.stop();
-      else if (['snapshot', 'motion', 'tip', 'ping'].includes(event)) broadcast(event, data);
+      else if (KEPT.includes(event) || PASSING.includes(event)) broadcast(event, data);
     } catch {
       // not ours
     }

@@ -495,6 +495,7 @@ test('skipping a viewer keeps their link and remaining time behind all queued ti
   assert.equal(engine.snapshot().queue.at(-1).seconds, remaining);
   assert.equal(engine.remote.view(grant).state, 'waiting');
   assert.equal(engine.remote.view(grant).ahead, 2);
+  assert.equal(engine.remote.view(grant).startsIn, engine.queue.slice(0, 2).reduce((sum, { totalMs }) => sum + totalMs, 0) / 1000);
   assert.equal(engine.remote.view(grant).remaining, remaining);
   assert.equal(engine.remote.list()[0].link, link);
   assert.deepEqual(engine.remote.claim(grant, secret), { secret });
@@ -834,4 +835,97 @@ test('actions and rewards keep independent toy levels, device routing and torque
     assert.equal(action.ossmEnabled, false);
     assert.equal(action.torqueOutput, 28);
   }
+});
+
+const TOY = (id, intensity) => ({ id, name: id, intensity });
+const MOVE = { pattern: 'Deeper', speed: 0.2, depth: 0.5, stroke: 0.4, sensation: 0 };
+
+test('lines in a goal step keep their own time; the next step waits for the longest', () => {
+  const steps = [
+    [{ seconds: 1, toys: [TOY('bp:a', 0.2)] }, { seconds: 3, toys: [TOY('bp:b', 0.4)] }, { seconds: 2, move: MOVE, toys: [] }],
+    [{ seconds: 1, toys: [TOY('default', 0.1)] }],
+  ];
+  const { settings, errors } = validateSettings({ ...CONFIG, tipMenu: [], goals: [{ name: 'Steps', tokens: 5, steps }] });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(settings.goals[0].steps[0][1], { seconds: 3, toys: [TOY('bp:b', 0.4)] });
+  const { machine, engine, run } = setup({ ...settings, toys: { route: 'both' } });
+  engine.resume();
+  engine.addTip({ tokens: 5 });
+  const at = () => [engine.current?.item.toyOutputs.map(({ id }) => id).join(), engine.current?.item.pattern];
+  while (engine.current?.remainingMs !== 3900) run(100); // the OSSM started
+  assert.deepEqual(at(), ['bp:a,bp:b', 'Deeper']);
+  run(900);
+  assert.deepEqual(at(), ['bp:b', 'Deeper']);
+  run(1000);
+  assert.deepEqual(at(), ['bp:b', undefined]);
+  run(300);
+  assert.equal(machine.info.state.engine, 'paused');
+  assert.equal(engine.snapshot().current.total, 4);
+  while (engine.current.remainingMs > 1000) run(100);
+  assert.deepEqual(at(), ['default', undefined]);
+  run(1000);
+  assert.equal(engine.current, null);
+});
+
+test('a range goal runs for every matching tip and stays out of the goal progress', () => {
+  const steps = [[{ seconds: 5, move: MOVE, toys: [] }]];
+  const goals = [{ name: 'Range', min: 40, max: 50, steps }, { name: 'Total', tokens: 1000 }];
+  const { engine } = setup({ ...CONFIG, tipMenu: [], goals });
+  for (const tokens of [39, 40, 50, 51]) engine.addTip({ tokens, user: 'a' });
+  assert.deepEqual(engine.queue.map((a) => [a.item.name, a.user]), [['Range', 'a'], ['Range', 'a']]);
+  assert.deepEqual([engine.currentGoal().name, engine.currentGoal().count], ['Total', 1]);
+  assert.deepEqual(engine.recentTips.map((t) => t.status), ['none', 'queued', 'queued', 'none']);
+  engine.configure({ goals, behavior: { tipsDuringHold: 'count-only' } });
+  engine.addTip({ tokens: 45 });
+  assert.equal(engine.queue.length, 2);
+  assert.equal(engine.recentTips[0].status, 'paused');
+});
+
+test('goal validation: overlapping ranges, double toys and movements, empty lines', () => {
+  const check = (...goals) => validateSettings({ ...CONFIG, goals });
+  const errors = (...goals) => check(...goals).errors.join('\n');
+  assert.match(errors({ name: 'A', min: 10, max: 20 }, { name: 'B', min: 20, max: 30 }), /Goal 2: the range overlaps with "A"/);
+  assert.match(errors({ name: 'A', min: 20, max: 10 }), /maximum is less/);
+  const reward = (...step) => ({ name: 'A', tokens: 5, steps: [step] });
+  assert.match(errors(reward({ toys: [TOY('default', 1)] }, { toys: [TOY('default', 1)] })), /step 1: the same toy/);
+  assert.match(errors(reward({ move: MOVE }, { move: MOVE })), /one movement/);
+  const empty = check(reward({ seconds: 5, toys: [] }));
+  assert.deepEqual([empty.errors, empty.settings.goals], [[], [{ name: 'A', tokens: 5 }]]);
+});
+
+test('a lower comfort limit works at once while the machine runs, a higher one builds up', () => {
+  const { machine, engine, run } = setup();
+  engine.resume();
+  engine.addTip({ site: 'test', tokens: 25, user: 'a' });
+  engine.tipMenu[1].seconds = 60;
+  engine.addTip({ site: 'test', tokens: 25, user: 'b' });
+  run(5500); // the second action, at full speed
+  run(6000);
+  const state = () => machine.info.state;
+  assert.equal(state().speed, 0.5);
+  engine.setLimits({ ...engine.limits, maxSpeed: 0.2, maxDepth: 0.4, maxStroke: 0.2 });
+  run(100);
+  assert.deepEqual([state().speed, state().depth, state().stroke], [0.2, 0.4, 0.2]);
+  engine.setLimits({ ...engine.limits, maxSpeed: 0.5, maxDepth: 0.8 });
+  run(1000);
+  assert.ok(state().speed > 0.25 && state().speed < 0.35, String(state().speed));
+  assert.ok(state().depth > 0.45 && state().depth < 0.55, String(state().depth));
+});
+
+test('comfort limits changed in the panel are stored, checked and not undone by an open settings page', async () => {
+  const { createApp } = await import('../src/app.js');
+  const { createApi } = await import('../src/server/api.js');
+  const { editableSettings } = await import('../src/settings.js');
+  const config = { ossm: {}, limits: { maxSpeed: 0.5, minDepth: 0.2, maxDepth: 0.8 } };
+  let saves = 0;
+  const app = createApp({ config, saveConfig: async () => { saves += 1; }, log: () => {} });
+  const api = createApi({ app });
+  const post = (body) => api({ method: 'POST', path: '/limits', body });
+  const { limits: old, ...page } = editableSettings(config);
+  assert.deepEqual([(await post({ maxSpeed: 0.3 })).body.limits.maxSpeed, app.engine.limits.maxSpeed, config.limits.maxSpeed, saves], [0.3, 0.3, 0.3, 1]);
+  for (const bad of [{ maxDepth: 0.15 }, { maxSpeed: 'fast' }, { maxSpeed: null }, { other: 1 }, {}]) assert.equal((await post(bad)).status, 409);
+  assert.equal((await post({ maxSpeed: 9 })).body.limits.maxSpeed, 1);
+  await post({ maxSpeed: 0.3 });
+  assert.equal((await app.saveSettings(page)).settings.limits.maxSpeed, 0.3);
+  assert.equal((await app.saveSettings({ ...page, limits: { ...old, maxSpeed: 0.4 } })).settings.limits.maxSpeed, 0.4);
 });

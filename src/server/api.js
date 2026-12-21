@@ -3,6 +3,7 @@
 // extension passes the same requests and events between its pages.
 
 import { motionRange, orientDepth } from '../ossm/link.js';
+import { shownAttachment } from '../../public/overlay-layout.js';
 
 const MOTION_INTERVAL_MS = 33; // ~30 fps for the overlay's stroke bar
 /** A firmware update image is about 1.6 MB; the machine's slots hold 1.9 MB */
@@ -31,10 +32,34 @@ export function createEventHub(app, broadcast) {
     return {
       ...engine.snapshot(), sources: app.sourcesStatus?.() ?? [],
       toys: toys && { route: toys.route, ready: toys.canPlay ?? toys.ready },
+      obs: app.obsStatus?.(), showsVersion: app.showsVersion?.(), layoutsVersion: app.layouts?.().version,
     };
   };
   let lastMotion = null;
   let lastMotionSent = 0;
+
+  // What only the overlay needs: the toys, and the pictures its elements show
+  const sent = { toys: '[]', attachment: 'null', pictures: '[]' };
+  const overlayData = () => {
+    const elements = engine.overlay?.elements ?? [];
+    const shown = engine.attachment && elements.some(({ type, attachment }) => type === 'machine' && attachment);
+    return {
+      toys: app.toyLevels?.() ?? [],
+      attachment: shown ? shownAttachment(engine.attachment) : null,
+      pictures: Object.fromEntries((engine.overlayPictures ?? []).filter(({ id }) => elements.some(({ picture }) => picture === id)).map(({ id, image }) => [id, image])),
+    };
+  };
+  const sendOverlayData = () => {
+    for (const [event, data] of Object.entries(overlayData())) {
+      // A picture never changes, so its id is enough and quick to compare
+      const text = JSON.stringify(event === 'pictures' ? Object.keys(data) : data);
+      if (sent[event] === text) continue;
+      sent[event] = text;
+      broadcast(event, data);
+    }
+  };
+  engine.on('toy-levels', sendOverlayData);
+  engine.on('change', sendOverlayData);
 
   let pending = false;
   const sendSnapshot = () => {
@@ -48,6 +73,8 @@ export function createEventHub(app, broadcast) {
   engine.on('change', sendSnapshot);
   link.on('change', sendSnapshot);
   engine.on('tip', (tip) => broadcast('tip', tip));
+  engine.on('obs-scene', (scene) => broadcast('obs-scene', scene));
+  engine.on('webcam', (image) => broadcast('webcam', { image }));
   let firmwarePending = false;
   firmware?.on('change', () => {
     if (firmwarePending) return;
@@ -77,7 +104,7 @@ export function createEventHub(app, broadcast) {
   return {
     log,
     initial() {
-      const events = [['snapshot', snapshot()]];
+      const events = [['snapshot', snapshot()], ...Object.entries(overlayData())];
       if (lastMotion && link.info.status?.homing === 'homed') {
         events.push(['motion', motionData(lastMotion, motionRange(link.info), engine.reverseDepth)]);
       }
@@ -108,8 +135,13 @@ export function createApi({ app, tunnel }) {
     resume: () => app.startPlayback('resume'),
     skip: () => engine.skipCurrent(),
     'clear-queue': () => engine.clearQueue(),
+    'queue-move': (body) => engine.moveInQueue(body ?? {}),
+    'queue-remove': (body) => engine.removeFromQueue(body ?? {}),
+    'report-reset': () => { app.newShow(); },
     'reset-goals': () => engine.resetGoals(),
     'depth-preview': (body) => engine.previewDepth(body ?? {}),
+    'obs-test': (body) => app.obsTest(body),
+    'obs-scene': (body) => app.obsScene(body),
     tip: (body) => app.onTip(body),
     code: (body) => app.onCode(body?.code),
   };
@@ -120,6 +152,7 @@ export function createApi({ app, tunnel }) {
       'control-approve': (body) => engine.remote.approve(body?.id),
       'control-refuse': (body) => engine.remote.refuse(body?.id),
       'control-revoke': (body) => engine.remote.revoke(body?.id),
+      'control-chat': (body) => engine.remote.say(engine.remote.grants.get(body?.id), 'performer', body?.text),
     });
   }
 
@@ -128,6 +161,12 @@ export function createApi({ app, tunnel }) {
   return async function handle({ method, path, body }) {
     if (path === '/tunnel') return ok(tunnel?.status() ?? { running: false, url: '', message: '', local: true });
 
+    // The performer's camera and microphone from the control panel; answers with those of the viewer
+    if (path === '/media' && app.viewerLinks) {
+      if (method !== 'POST') return { status: 405, body: { error: 'POST only' } };
+      return ok(engine.remote.performerMedia(body));
+    }
+
     if (path === '/toys') {
       if (method === 'GET') return ok(app.toyStatus());
       if (method !== 'POST') return { status: 405, body: { error: 'GET or POST' } };
@@ -135,11 +174,63 @@ export function createApi({ app, tunnel }) {
       return error ? { status: 409, body: { error } } : ok(app.toyStatus());
     }
 
+    // GET: the pictures to choose from; POST { id }: the one on the machine, '' for none
+    if (path === '/attachments') {
+      if (method === 'GET') return ok(app.attachments());
+      if (method !== 'POST') return { status: 405, body: { error: 'GET or POST' } };
+      const error = await app.chooseAttachment(body);
+      return error ? { status: 409, body: { error } } : ok({ ok: true });
+    }
+
+    // GET: the scenes of OBS; POST: the overlay in OBS reports them
+    if (path === '/obs') {
+      if (method === 'POST') app.obsReport(body);
+      return ok(app.obsStatus());
+    }
+
+    // GET: the totals of earlier shows; POST { id, name }, { remove: id } or { clear: true }
+    if (path === '/shows') {
+      const error = method === 'POST' ? app.changeShows(body) : null;
+      return error ? { status: 409, body: { error } } : ok({ shows: app.earlierShows() });
+    }
+
+    // The comfort limits. POST { maxSpeed: 0.4 } changes them while the machine runs
+    if (path === '/limits') {
+      const error = method === 'POST' ? await app.changeLimits(body) : null;
+      return error ? { status: 409, body: { error } } : ok({ limits: app.limits() });
+    }
+
+    // The named panel layouts. POST { layout } adds or replaces one, { remove: id } deletes it
+    if (path === '/layouts') {
+      const error = method === 'POST' ? await app.changeLayouts(body) : null;
+      return error ? { status: 409, body: { error } } : ok(app.layouts());
+    }
+
+    // Other programs that get the tips: GET how it goes, POST a test or the actions of Streamer.bot
+    if (path === '/forward') return ok({ targets: app.forwardStatus() });
+    if (path === '/forward-test' && method === 'POST') {
+      const error = await app.forwardTest(body);
+      return error ? { status: 409, body: { error } } : ok({ ok: true });
+    }
+    if (path === '/forward-actions' && method === 'POST') {
+      try { return ok({ actions: await app.forwardActions(body) }); } catch { return { status: 409, body: { error: 'Streamer.bot did not answer. Start its HTTP server: Servers/Clients → HTTP Server.' } }; }
+    }
+
     if (path === '/settings') {
       if (method === 'GET') return ok(app.getSettings());
       if (method !== 'POST') return { status: 405, body: { error: 'GET or POST' } };
       const result = await app.saveSettings(body);
       return { status: result.errors.length ? 422 : 200, body: result };
+    }
+
+    // Cleans settings from a backup the way saving does, without saving them
+    if (path === '/settings/check' && method === 'POST') {
+      return ok(app.checkSettings(body));
+    }
+
+    // The overview of the show; `list`: with every tip, for the CSV
+    if (path === '/report' && method === 'POST') {
+      return ok(engine.report({ test: body?.test === true, list: body?.list === true }));
     }
 
     // GET: the code this app uses and whether it can change it; POST { code }: change it on the OSSM

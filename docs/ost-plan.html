@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OST · Van voorbereiding tot showrapport</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.55 system-ui,sans-serif;color:var(--foreground, #192237)}
+main{max-width:920px;margin:auto;overflow-wrap:anywhere}
+section,details{background:var(--card,#fff);border:1px solid var(--border,#dce2ed);padding:16px;border-radius:var(--radius,16px);margin:12px 0}
+h1,h2,h3,p{margin:0 0 9px}h1{font-size:clamp(23px,4vw,32px);line-height:1.15;letter-spacing:-.04em}h2{font-size:19px;letter-spacing:-.02em}h3{font-size:16px;margin-top:16px}small,.note{font-size:13px;color:inherit;opacity:.82}
+.row,nav,.line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.line{justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border,#dce2ed)}
+nav{margin:16px 0 8px;gap:5px}
+button,input,select{font:inherit;color:inherit;max-width:100%;padding:9px 12px;border:1px solid var(--border,#ccd2df);background:var(--card,white);border-radius:10px}
+button,summary{cursor:pointer;font-weight:650}button{font-size:14px;min-height:44px}button:hover,summary:hover{outline:2px solid #9381ef}button[aria-pressed=true],.primary{background:#5540c8;color:white;border-color:#5540c8}
+.tag{display:inline-block;font-size:11px;letter-spacing:.08em;font-weight:800;border-radius:6px;padding:4px 8px;background:#eeeaff;color:#4934ac}
+.ok{color:#08634e;background:#d9f7ee}.warn{color:#924509;background:#fff0d4}
+.big{font-size:29px;font-weight:750;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.track{height:9px;background:var(--secondary,#e6e9f4);border-radius:10px;overflow:hidden;margin:6px 0 12px}
+.fill{height:100%;background:#8068ed;border-radius:10px}
+summary{font-size:16px}details[open] summary{margin-bottom:12px}ol,ul{padding-left:21px;margin:6px 0}li{margin:6px 0}
+code{font-size:13px}output{display:block;margin-top:10px;font-weight:600}
+.stage{background:linear-gradient(115deg,#181631,#343963);color:white;padding:16px;border-radius:12px;margin:12px 0}
+@media print{nav,button{display:none}section[hidden]{display:block}details,section{break-inside:avoid}.stage{color:black;background:white}}
+</style>
+<main>
+<div class="row"><span class="tag">OST / PRODUCTPLAN</span><small>Interactieve voorbeelden · uitsluitend testgegevens</small></div>
+<h1 style="margin-top:12px">Van voorbereiding tot showrapport</h1>
+<p>Begin met één vraag voor de streamer. Kan ik starten en wat vraagt nog mijn aandacht? Daarna komen de wachtrij, publieksinteractie en evaluatie aan bod.</p>
+<nav aria-label="Voorbeelden"></nav>
+<section data-name="Startcheck">
+<div class="line"><h2>Voor de uitzending</h2><span class="tag warn" id="status"></span></div>
+<p class="big" id="score"></p><div class="track"><div class="fill" id="health"></div></div>
+<div id="checks"></div>
+<output id="advice" aria-live="polite"></output>
+<p class="note">Probeer een verbindingsfout en herstel die daarna. OBS is hier optioneel. Deze controle start geen apparaten.</p>
+<button onclick="fault()">Simuleer verbindingsverlies</button>
+</section>
+<section data-name="Instellingen" hidden>
+<h2>Vind een instelling</h2>
+<div class="row"><input type="search" id="query" placeholder="Zoek bv. snelheid" aria-label="Zoek instelling" oninput="search()"><label><input id="expert" type="checkbox" onchange="search()"> Expertmodus</label></div>
+<div id="results" aria-live="polite"></div>
+<p class="note">Probeer ook “speed” of “webhook”. Zoeken vindt geavanceerde opties zonder de volledige expertmodus te openen.</p>
+</section>
+<section data-name="Wachtrij" hidden>
+<div class="line"><h2>Livebediening</h2><span class="tag">SIMULATIE · 21.40 UUR</span></div>
+<div class="line"><div>Nu actief · Wave<br><b class="big">00:24</b> resterend</div><button id="pause" onclick="paused=!paused;queue()">Pauzeer</button></div>
+<div id="waiting"></div><output id="total" aria-live="polite"></output>
+<div class="row" style="margin-top:10px"><button onclick="undo()">Herstel laatste verwijdering</button><button onclick="resetQueue()">Herstel voorbeeld</button></div>
+<p class="note">Momentopname met vaste klok. Verwijder een actie of pauzeer om de schatting te zien veranderen. Kijkersbeurten hebben in dit voorbeeld geen herstelknop.</p>
+</section>
+<section data-name="Stemming" hidden>
+<h2>Laat kijkers een OBS-thema kiezen</h2>
+<div class="stage"><b id="voteTitle">Welk thema krijgt de volgende scène?</b><div id="poll"></div></div>
+<div class="row"><button id="finish" onclick="closedPoll=true;vote()">Sluit stemming</button><button onclick="votes=[12,9,4];closedPoll=false;vote()">Opnieuw</button></div>
+<p class="note">Elke teststem telt één keer. Bij gelijkspel kiest de streamer. Alleen de uitslag verschijnt in de overlay.</p>
+</section>
+<section data-name="Automatisering" hidden>
+<h2>Een regel testen</h2>
+<p>Wanneer een tip binnenkomt van minstens het ingestelde aantal OST-punten, toon dan een effect in OBS.</p>
+<div class="row"><label>Drempel<br><input id="limit" type="number" min="1" value="100" style="width:108px"></label><label>Testtip<br><input id="amount" type="number" min="1" value="125" style="width:108px"></label><label>Effect<br><select id="effect"><option>Confetti</option><option>Bedankkaart</option></select></label></div>
+<button style="margin-top:12px" class="primary" onclick="rule()">Test deze regel</button>
+<output id="log" aria-live="polite">Nog geen test uitgevoerd.</output>
+</section>
+<section data-name="Rapport" hidden>
+<h2>Welke tips misten een actie?</h2>
+<label>Platform <select id="site" onchange="report()"><option>Alle</option><option>Chaturbate</option><option>Stripchat</option></select></label>
+<div id="stats" aria-live="polite"></div>
+<p class="note">Bedragen zijn omgerekend naar OST-punten. Controleer eerst of een bedrag bewust alleen meetelt voor doelen.</p>
+</section>
+<div class="line"><h2>Uitvoeringsplan</h2><button onclick="expandAll(this)">Alles uitklappen</button></div>
+<p class="note">Voorstel voor één ontwikkelaar. De werkdagenschattingen omvatten implementatie en tests. Hardwarevalidatie en externe integraties vragen een aparte planning.</p>
+<details><summary>01 · Startcheck en herkenbare bedrijfsmodus</summary>
+<p><b>3–5 werkdagen · eerste oplevering</b></p>
+<p>De streamer ziet bij het openen welke onderdelen werken. Een probleem leidt direct naar de juiste instelling. De controle blijft beschikbaar in een ingeklapte dashboardkaart.</p>
+<ol><li>Maak een overzicht van bestaande statussen in de Node-app en de extensie. Onderscheid per onderdeel gereed, aandacht nodig, geblokkeerd en onbekend. Laat uitgeschakelde bronnen weg.</li>
+<li>Toon de bron van tips en het doel van de bediening afzonderlijk. Een testtip kan een echt apparaat aansturen. Gebruik bijvoorbeeld “Testtips · echte OSSM” of “Simulator · virtueel apparaat”.</li>
+<li>Controleer de geselecteerde apparaten, beschikbare tipbron en geldige limieten. Toon de melding “Status onbekend” wanneer een integratie geen recente informatie levert. Een gekopieerde overlaylink bewijst geen OBS-verbinding.</li>
+<li>Koppel herstelacties aan de bestaande instellingenpagina’s. Behoud de afzonderlijke bevestiging voor starten, homing en hervatten.</li></ol>
+<p><b>In de code</b> · <code>public/panel.html</code>, <code>public/live-devices.js</code>, <code>extension/host.js</code> en <code>src/app.js</code>. Deel één functie voor de statusweergave.</p>
+<p><b>Klaar wanneer</b> een configuratie met alleen toys geen OSSM-fout toont, een optionele OBS-storing herkenbaar is en opnieuw verbinden nooit vanzelf een startcommando verstuurt.</p>
+</details>
+<details><summary>02 · Instelhulp, zoeken en eenvoudige weergave</summary>
+<p><b>5–8 werkdagen · gebruikt de startcheck</b></p>
+<ol><li>Bied bij de eerste start vier stappen aan. Kies apparaten, kies tipbronnen, controleer het tipmenu en bekijk het eindoverzicht. Bied overslaan en later hervatten aan.</li>
+<li>Voeg aan de twaalf bestaande rubrieken trefwoorden en synoniemen toe. Open vanuit een zoekresultaat de rubriek en focus het juiste veld. Bewaar onopgeslagen wijzigingen bij het wisselen.</li>
+<li>Toon standaard dagelijkse instellingen. Laat limieten, stopbediening en storingen in beide modi zichtbaar. Expertmodus voegt onder meer doorsturen en technische verbindingsopties toe.</li>
+<li>Bewaar alleen de voortgang van de instelhulp en de weergavevoorkeur lokaal. Laat gevoelige velden buiten concepten. Gebruik de bestaande opslag en validatie voor definitieve wijzigingen.</li></ol>
+<p><b>In de code</b> · <code>public/settings-nav.js</code>, <code>public/settings.html</code> en <code>public/tip-menu.js</code>. Begin met Nederlandse en Engelse zoektermen. Volledige vertaling volgt apart.</p>
+<p><b>Klaar wanneer</b> “speed” en “snelheid” hetzelfde veld vinden, de gebruiker met het toetsenbord kan navigeren en wisselen van modus geen ingestelde waarden wijzigt.</p>
+</details>
+<details><summary>03 · Wachtrij en compacte livebediening</summary>
+<p><b>4–7 werkdagen · kan direct na fase 1</b></p>
+<ol><li>Gebruik de bestaande startschatting per item. Bereken het einde van het laatste item in de engine met dezelfde regels voor verlenging, voorrang en kijkersbeurten. Verberg het einduur bij pauze of onbekende duur.</li>
+<li>Geef gedurende tien seconden herstel voor één verwijderde gewone actie. Bewaar de oorspronkelijke positie en controleer bij herstel de capaciteit en actuele show. Verwerk de tip, doelen en statistieken nooit opnieuw.</li>
+<li>Behoud bevestiging voor het wissen van de hele rij en intrekken van kijkerslinks. Herstel geen ingetrokken link. Laat de engine dubbele herstelverzoeken afwijzen.</li>
+<li>Voeg een compacte variant toe aan de bestaande Live-indeling. Houd pauze en stop bovenaan, met de huidige actie, wachttijd en eventuele storing direct eronder. Verberg namen met één privacyknop.</li></ol>
+<p><b>In de code</b> · <code>src/engine/engine.js</code>, <code>public/queue-list.js</code>, <code>public/panel-layout.js</code> en <code>test/engine.test.js</code>.</p>
+<p><b>Klaar wanneer</b> de rij ook na herschikken klopt, twee geopende panelen geen dubbele actie kunnen terugzetten en op 360 px breedte alle primaire knoppen bereikbaar blijven.</p>
+</details>
+<details><summary>04 · Stemmingen en een losse OBS-widget</summary>
+<p><b>5–8 werkdagen · na de stabiele livebediening</b></p>
+<ol><li>Laat de streamer een vraag, twee tot vier keuzes en een sluitingstijd instellen. Begin met een stemming over de uitstraling van de overlay.</li>
+<li>Koppel elke keuze aan een uniek bedrag in OST-punten. Controleer overlap met het bestaande menu en leg vooraf vast of de tip ook een gewone actie of een doel activeert. Toon dit aan de kijker.</li>
+<li>Tel elk geldig tipevent één keer. Sluit op de klok van de host. Toon bij geen stemmen geen winnaar en laat de streamer bij gelijkspel kiezen.</li>
+<li>Publiceer alleen vraag, keuzes, totalen en resterende tijd via de overlay. Voeg een aparte transparante widget en een verticale variant toe. Laat de streamer de uitslag toepassen.</li></ol>
+<p><b>In de code</b> · <code>public/tip-menu.js</code>, <code>public/overlay.html</code>, <code>public/overlay-editor.js</code> en een nieuwe stemmodule in <code>src/engine</code>.</p>
+<p><b>Klaar wanneer</b> herladen van OBS de stand behoudt, dubbele events één keer tellen, late tips de uitslag niet wijzigen en de widget geen namen toont.</p>
+</details>
+<details><summary>05 · Automatisering met een testfunctie</summary>
+<p><b>6–10 werkdagen · na afspraken over tipevents</b></p>
+<ol><li>Begin met drie triggers. Een tip komt binnen, een doel wordt bereikt of de wachtrij raakt leeg. Laat de gebruiker filteren op platform en punten.</li>
+<li>Ondersteun eerst overlay-effecten, geluid en bestaande OBS-scènes. Sluit apparaatbesturing, hervatten en wijzigingen aan limieten uit.</li>
+<li>Toon vóór opslaan een simulatie met elke voorwaarde en het verwachte effect. Nieuwe regels staan uit tot ze expliciet geactiveerd worden.</li>
+<li>Gebruik een afkoeltijd per regel, één uitvoering per event en een vaste volgorde bij conflicten. Laat de eerste passende scèneregel winnen. Log waarom andere regels overgeslagen zijn.</li></ol>
+<p><b>In de code</b> · hergebruik <code>src/engine/scene-switcher.js</code> en <code>public/overlay-effects.js</code>. Geef bestaande scène-instellingen voorrang totdat de gebruiker overstapt.</p>
+<p><b>Klaar wanneer</b> een test geen extern effect veroorzaakt, een reeks van honderd testtips de afkoeltijd respecteert en een onbereikbare OBS-instantie de wachtrij ongemoeid laat.</p>
+</details>
+<details><summary>06 · Showrapport en herstel na uitval</summary>
+<p><b>4–7 werkdagen · begin vroeg met de meetgegevens</b></p>
+<ol><li>Registreer vanaf fase 1 per platform en puntenbedrag hoeveel echte tips geen menuactie vonden. Houd doelbijdragen, geweigerde acties en testtips apart. Sla geen extra kijkersnamen op.</li>
+<li>Toon na afloop de drie meest voorkomende gemiste bedragen met een snelkoppeling naar de bestaande menucontrole. Pas tarieven alleen na bevestiging aan.</li>
+<li>Bewaar samenvattingen bij de bestaande showhistoriek. Toon voor historische shows zonder metingen “Geen gegevens”. Vergelijk uitsluitend shows met dezelfde puntconversie of splits per platform.</li>
+<li>Bewaar lokaal maximaal vijf versies van de bestaande gefilterde back-up. Toon verschillen vóór herstel. Laat bij een herstart uitsluitend gewone wachtende acties ter beoordeling zien. Start altijd gepauzeerd en herstel geen kijkerssessies.</li></ol>
+<p><b>In de code</b> · <code>src/engine/show-history.js</code>, <code>public/show-report.js</code>, <code>public/backup-file.js</code> en bijbehorende tests.</p>
+<p><b>Klaar wanneer</b> de totalen overeenkomen met een gecontroleerde testshow, oude shows leesbaar blijven en herstel geen sleutels, actieve links of bewegingscommando’s terugplaatst.</p>
+</details>
+<details><summary>Oplevering, testscenario’s en vervolgkeuzes</summary>
+<h3>Eerste bruikbare versie</h3>
+<p>Lever fase 1 en 3 eerst op, samen naar schatting 7–12 werkdagen. Test de compacte bediening met drie streamers. Meet hoe lang het duurt om een ontbrekende bron te vinden en een foutief verwijderd item terug te zetten. Streef naar beide taken binnen 30 seconden zonder hulp.</p>
+<h3>Controle bij elke release</h3>
+<ul><li>Draai <code>npm test</code> en <code>npm run build:extension</code>. Controleer de Node-app en beide extensies met dezelfde fictieve sessie.</li>
+<li>Test op 360, 768 en 1440 px, met toetsenbord, lichte en donkere weergave en 200% zoom. Gebruik tekst naast statuskleuren.</li>
+<li>Gebruik de virtuele omgeving voor pauze, dubbele tips, uitval en herstart. Controleer dat een fout in een nieuwe kaart de stopbediening niet blokkeert.</li>
+<li>Maak nieuwe modules afzonderlijk uitschakelbaar. Controleer of bestaande configuraties, shows en dashboardindelingen blijven werken na uitschakelen.</li></ul>
+<h3>Daarna beslissen</h3>
+<p>Werk een mobiele afstandsbediening en Stream Deck apart uit. Leg eerst vast hoe de streamer apparaten koppelt en toegang intrekt. Houd bediening voor de streamer gescheiden van kijkerslinks. Overweeg een prijzenrad en teambattles zodra stemtelling en overlayherstel betrouwbaar werken.</p>
+</details>
+<p class="note">De voorbeelden in dit bestand gebruiken lokale voorbeeldwaarden. Vernieuw de pagina om alle voorbeelden te herstellen.</p>
+</main>
+<script>
+const el=id=>document.getElementById(id), sections=[...document.querySelectorAll('section')];
+const nav=document.querySelector('nav');
+sections.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s.dataset.name;b.setAttribute('aria-pressed',String(!i));b.onclick=()=>sections.forEach((p,j)=>{p.hidden=i!==j;nav.children[j].setAttribute('aria-pressed',String(i===j))});nav.append(b)});
+function expandAll(b){const list=[...document.querySelectorAll('details')],open=list.some(d=>!d.open);list.forEach(d=>d.open=open);b.textContent=open?'Alles inklappen':'Alles uitklappen'}
+const names=['OSSM · virtueel apparaat','Comfortlimieten','Chaturbate · testbron','Intiface · testapparaat','OBS · optioneel'],ready=[1,1,1,1,0];
+function check(){
+const n=ready.reduce((a,b)=>a+b),blocked=ready.slice(0,4).includes(0);
+el('status').className='tag '+(n===5?'ok':'warn');el('status').textContent=blocked?'GEBLOKKEERD':n===5?'GEREED':'AANDACHT';
+el('score').textContent=n+' van 5 gereed';el('health').style.width=n*20+'%';
+el('checks').innerHTML=names.map((name,i)=>'<div class="line"><span>'+name+'</span>'+(ready[i]?'<span class="tag ok">✓ GEREED</span>':'<button onclick="ready['+i+']=1;check()">Herstel in demo</button>')+'</div>').join('');
+el('advice').textContent=blocked?'Herstel eerst de verbinding met het virtuele apparaat.':n===5?'Alle controles geslaagd. De simulatie staat stil.':'OBS is offline. Je kunt zonder overlay verder.'}
+function fault(){ready[0]=0;check()}check();
+const settings=[['Snelheid','Comfortlimieten','speed','Maximale snelheid voor alle acties.'],['Tipbedragen','Tipmenu','tokens','Controleer de actie per puntenbedrag.'],['Scènes','OBS','scene','Kies een scène voor grote tips.'],['Webhook','Andere programma’s','forward','Stuur een gebeurtenis door naar een gekoppeld programma.',true]];
+function search(){const q=el('query').value.trim().toLowerCase();el('results').innerHTML=settings.filter(a=>(q||!a[4]||el('expert').checked)&&a.slice(0,3).join(' ').toLowerCase().includes(q)).map(a=>'<details><summary>'+a[0]+' · '+a[1]+(a[4]?' (expert)':'')+'</summary>'+a[3]+'</details>').join('')||'Geen instelling gevonden.'}search();
+let items,removed,paused;
+function resetQueue(){items=[['Alex · Wave',30],['Sam · Random',45],['Jo · Kijkersbeurt',120,true]];removed=null;paused=false;queue()}
+function drop(i){removed=[i,items.splice(i,1)[0]];queue()}
+function undo(){if(removed){items.splice(removed[0],0,removed[1]);removed=null;queue()}}
+const clock=s=>[Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':');
+function queue(){let t=24;el('pause').textContent=paused?'Hervat demo':'Pauzeer';el('waiting').innerHTML=items.map(([name,d,locked],i)=>{let start=t;t+=d;return '<div class="line"><div><b>'+name+'</b><br><small>'+(paused?'Gepauzeerd':'Start over ± '+clock(start))+' · duur '+clock(d)+'</small></div>'+(locked?'<small>Persoonlijke link</small>':'<button onclick="drop('+i+')">Verwijder</button>')+'</div>'}).join('');el('total').textContent=clock(t)+' resterend · '+(paused?'eindtijd onbekend':'klaar rond 21:'+clock(2400+t));el('total').nextElementSibling.firstElementChild.disabled=!removed}resetQueue();
+let votes=[12,9,4],closedPoll=false;const themes=['Neon','Minimal','Retro'];
+function vote(){let sum=votes.reduce((a,b)=>a+b),top=Math.max(...votes);el('voteTitle').textContent=closedPoll?(votes.filter(v=>v===top).length>1?'Gelijkspel · streamer kiest':'Winnaar · '+themes[votes.indexOf(top)]):'Welk thema krijgt de volgende scène?';el('finish').disabled=closedPoll;el('poll').innerHTML=themes.map((n,i)=>'<div class="line">'+n+' · '+votes[i]+' stemmen'+(closedPoll?'':'<button style="background:white;color:#352977" onclick="votes['+i+']++;vote()">+1 '+n+'</button>')+'</div><div class="track"><div class="fill" style="width:'+votes[i]/sum*100+'%"></div></div>').join('')}vote();
+function rule(){const a=el('amount').valueAsNumber,l=el('limit').valueAsNumber;el('log').textContent=![a,l].every(n=>Number.isSafeInteger(n)&&n>0)?'Gebruik positieve gehele getallen.':a>=l?a+' ≥ '+l+' · '+el('effect').value+' zou verschijnen.':a+' < '+l+' · geen effect.'}
+function report(){const i=el('site').selectedIndex,[total,a,b]=[[120,9,3],[75,7,2],[45,2,1]][i];el('stats').innerHTML='<p class="big">'+(a+b)+' van '+total+' tips</p><p>Geen menuactie bij '+((a+b)*100/total).toLocaleString('nl-BE',{maximumFractionDigits:1})+'% van de tips.</p>'+[a,b].map((n,j)=>'<div class="line">'+[25,75][j]+' punten <b>'+n+' tips</b></div><div class="track"><div class="fill" style="width:'+n/(a+b)*100+'%"></div></div>').join('')+'<p>Controleer eerst het bedrag van 25 punten in je tipmenu.</p>'}report();
+</script></html>

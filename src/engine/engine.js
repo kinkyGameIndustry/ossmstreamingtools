@@ -8,8 +8,10 @@
 // - Every setting is clamped to the performer's comfort limits, and speed, depth
 //   and stroke move toward their target gradually (ramping), starting from 0.
 
+import { goalSegments, isRange, stepSeconds } from '../../public/goal-steps.js';
+import { summarize } from '../../public/show-report.js';
 import { EventEmitter } from '../lib/emitter.js';
-import { defaultTokenValue, DEFAULT_BEHAVIOR, DEFAULT_OVERLAY, PAGE_SITES } from '../settings.js';
+import { defaultTokenValue, DEFAULT_BEHAVIOR, overlayOf, PAGE_SITES } from '../settings.js';
 import { RemoteControl } from './remote-control.js';
 import { motionRange, orientDepth } from '../ossm/link.js';
 import { formatMessage } from '../../public/messages.js';
@@ -57,6 +59,7 @@ const MOVE_RETRY_MS = 300;
 // the fixed firmware), so the resume uses the new speed, not the old one.
 const RESUME_DELAY_MS = 300;
 const MAX_RECENT_TIPS = 30;
+const MAX_SHOW_TIPS = 20_000;
 const STARTUP_HOMING_TIMEOUT_MS = 45_000;
 const PREVIEW_LEASE_MS = 1800;
 const PREVIEW_START_TIMEOUT_MS = 20_000;
@@ -84,7 +87,9 @@ export class TipEngine extends EventEmitter {
     this.hold = { reason: 'not-started', since: now() };
     this.current = null;
     this.queue = [];
+    this.actionSequence = 0; // ids of the actions, to move or remove one in the queue
     this.recentTips = [];
+    this.resetReport();
     this.tipSequence = 0;
     this.totalPoints = 0;
     this.seenTipIds = new Set();
@@ -103,6 +108,7 @@ export class TipEngine extends EventEmitter {
     this.startupHoming = null;
     this.parkedPattern = null;
     this.idlePark = null;
+    this.runningAction = null; // the action whose time ran in the last tick
     this.sentTorque = null;
     this.viewerPauseDeadline = 0;
     this.resumeGeneration = 0;
@@ -127,7 +133,9 @@ export class TipEngine extends EventEmitter {
       ...item,
       max: item.max ?? item.min,
     }));
-    this.goals = config.goals ?? [];
+    // Goals count the total of all tips; range goals answer a single tip of the right size
+    this.goals = (config.goals ?? []).filter((goal) => !isRange(goal));
+    this.rangeGoals = (config.goals ?? []).filter(isRange);
     this.sites = config.sites ?? {};
     this.maxQueue = config.maxQueue ?? 25;
     // Older configurations with an idle pattern but no behavior keep playing it
@@ -136,8 +144,49 @@ export class TipEngine extends EventEmitter {
       whenIdle: config.idle ? 'idle-pattern' : DEFAULT_BEHAVIOR.whenIdle,
       ...(config.behavior ?? {}),
     };
-    this.overlay = { ...DEFAULT_OVERLAY, ...(config.overlay ?? {}) };
-    this.remote.configure(config.remoteControl);
+    this.overlay = overlayOf(config);
+    this.overlayPictures = config.overlayPictures ?? [];
+    this.attachments = config.attachments ?? [];
+    this.attachmentsVersion = (this.attachmentsVersion ?? this.now()) + 1; // the panel asks for the pictures when this changes
+    this.attachment = this.attachments.find(({ id }) => id === config.attachment) ?? null;
+    this.tipScene = config.tipScene ?? null;
+    this.remote.configure(config.remoteControl, [
+      ...this.tipMenu.filter(({ type }) => type === 'control').map((item) => ({ source: 'menu', name: item.name, item })),
+      ...(config.goals ?? []).filter(({ control }) => control).map(({ name, control }) => ({ source: 'goal', name, item: control })),
+    ]);
+  }
+
+  /**
+   * Other comfort limits while everything goes on. What is above a new limit comes down with the
+   * next command, not with the ramp-up; a higher limit is reached gradually, as always.
+   */
+  setLimits(limits) {
+    this.limits = { ...DEFAULT_LIMITS, ...limits };
+    const { commanded } = this;
+    commanded.speed = Math.min(commanded.speed, this.limits.maxSpeed);
+    if (commanded.depth !== null) commanded.depth = Math.min(commanded.depth, this.limits.maxDepth);
+    if (commanded.stroke !== null) commanded.stroke = Math.min(commanded.stroke, this.limits.maxStroke);
+    this.emit('change');
+  }
+
+  /** The performer puts another attachment on the machine, or none. Returns an error text if it is not there. */
+  chooseAttachment(id) {
+    const next = this.attachments.find((item) => item.id === id) ?? null;
+    if (id && !next) return 'This attachment no longer exists';
+    this.attachment = next;
+    this.emit('change');
+    return null;
+  }
+
+  /**
+   * Shows the scene of an action or goal in OBS now, or returns it when it waits for the start of
+   * the action. What has nothing to start (`waits` false) shows it at once.
+   */
+  cueScene(scene, waits) {
+    if (!scene?.name) return null;
+    if (waits && scene.at !== 'tip') return scene;
+    this.emit('cue', { scene });
+    return null;
   }
 
   // ---- Tips -------------------------------------------------------------
@@ -180,6 +229,9 @@ export class TipEngine extends EventEmitter {
       message: String(tip.message ?? '').slice(0, 120),
       /** 'queued' (runs), 'paused' (counted, not run), 'none' (no tip menu action) */
       status: 'queued',
+      /** What it sets off on the overlay: the effect of its action, and the points goals it reaches */
+      effect: item?.effect ?? null,
+      goals: [],
     };
     this.recentTips.unshift(entry);
     this.recentTips.length = Math.min(this.recentTips.length, MAX_RECENT_TIPS);
@@ -187,51 +239,125 @@ export class TipEngine extends EventEmitter {
     // While on hold, tips can be set to only count toward the goals
     const runs = item && !(this.hold && this.behavior.tipsDuringHold === 'count-only');
     if (runs && item.type === 'control') {
-      if (item.toyControl ? this.toysEnabled : !this.toyOnly) this.remote.create(item, entry);
-      else entry.item = null;
+      if (!this.remote.create(item, entry)) entry.item = null;
+      else this.cueScene(item.scene, true);
+    } else if (runs) {
+      const [first, ...next] = item.steps
+        ? goalSegments(item).map((segment) => ({ id: item.id, mode: item.mode, ...segment })) : [item];
+      const scene = this.cueScene(item.scene, Boolean(first));
+      if (first) this.enqueue(first, entry, next, scene);
     }
-    else if (runs) this.enqueue(item, entry);
     else if (item) {
       entry.item = formatMessage('{item} (not run: paused)', { item: item.name });
       entry.status = 'paused';
     }
-    if (!item) entry.status = 'none';
-    this.checkGoals();
+    const rangeGoal = this.rangeGoals.find((goal) => menuPoints >= goal.min && menuPoints <= goal.max);
+    if (rangeGoal) {
+      entry.effect ??= rangeGoal.effect ?? null;
+      const held = this.hold && this.behavior.tipsDuringHold === 'count-only';
+      const name = held ? formatMessage('{item} (not run: paused)', { item: rangeGoal.name }) : rangeGoal.name;
+      entry.item = entry.item ? `${entry.item} + ${name}` : name;
+      if (held) entry.status = 'paused';
+      else this.reachGoal(rangeGoal, `range${this.rangeGoals.indexOf(rangeGoal)}`, entry);
+    } else if (!item) entry.status = 'none';
+    this.checkGoals(entry);
+    // A scene of its own goes before the one for every big tip
+    const ownScene = [runs && item, entry.status !== 'paused' && rangeGoal, ...entry.goals].some((from) => from && from.scene?.name);
+    if (!ownScene && points >= (this.tipScene?.from ?? Infinity)) this.cueScene(this.tipScene, false);
+    // For the overview of the show: in memory only, like the progress of the goals
+    this.showTips.push({
+      at: entry.at, site, user: entry.user, tokens, points,
+      actions: [item, rangeGoal].filter(Boolean).map(({ name }) => name), goals: entry.goals.map(({ name }) => name), test: entry.via === 'test',
+    });
+    if (this.showTips.length > MAX_SHOW_TIPS) this.showTips.shift();
     this.emit('tip', entry);
     this.emit('change');
     return { accepted: true, item, points };
   }
 
-  enqueue(item, from) {
-    const action = {
-      item,
-      user: from.user,
-      site: from.site,
-      totalMs: (item.seconds ?? 30) * 1000,
-      remainingMs: (item.seconds ?? 30) * 1000,
+  /** The performer starts a new show: the overview begins again. Goals and queue go on. */
+  resetReport() {
+    this.showTips = [];
+    this.showSince = this.now();
+    this.emit('change');
+  }
+
+  /** `test`: count test tips too. `list`: also give every tip. */
+  report({ test = false, list = false } = {}) {
+    return {
+      since: this.showSince, summary: summarize(this.showTips, { test }),
+      ...(list && { list: this.showTips.filter((tip) => test || !tip.test) }),
     };
+  }
+
+  /** `next`: items that follow `item` within the same action (the steps of a goal). `scene`: for OBS, when it starts. */
+  enqueue(item, from, next = [], scene = null) {
+    const totalMs = [item, ...next].reduce((sum, { seconds }) => sum + (seconds ?? 30) * 1000, 0);
+    const action = { id: ++this.actionSequence, item, next, user: from.user, site: from.site, totalMs, remainingMs: totalMs, scene };
     if (item.mode === 'replace' && this.current) {
       this.current = action;
       return;
     }
     if (item.mode === 'stack' && this.current?.item.id === item.id) {
+      (this.current.next ??= []).push(item, ...next);
       this.current.remainingMs += action.totalMs;
       this.current.totalMs += action.totalMs;
+      if (scene) this.current.scene = scene;
       return;
     }
     if (this.queue.length >= this.maxQueue) {
       this.emit('log', 'warn', formatMessage('queue full, {item} from {user} not added', { item: item.name, user: from.user }));
       return;
     }
-    this.queue.push(action);
+    this.addToQueue(action, item.mode);
+  }
+
+  /** 'front' goes before everything that waits, but behind earlier 'front' actions: those paid for it first. */
+  addToQueue(action, mode) {
+    action.front = mode === 'front';
+    const after = this.queue.findIndex((waiting) => !waiting.front);
+    this.queue.splice(action.front && after >= 0 ? after : this.queue.length, 0, action);
+  }
+
+  /** The performer moves a waiting action: in front of the action with id `before`, or to the end. */
+  moveInQueue({ id, before = null } = {}) {
+    const action = this.queue.find((waiting) => waiting.id === id);
+    if (!action) return 'This action is no longer in the queue';
+    const rest = this.queue.filter((waiting) => waiting !== action);
+    const to = before === null ? rest.length : rest.findIndex((waiting) => waiting.id === before);
+    if (to < 0) return 'The queue just changed. Try again.';
+    rest.splice(to, 0, action);
+    this.queue = rest;
+    // What the performer puts first stays first when someone tips for 'front' after this
+    action.front = to === 0 || Boolean(rest[to + 1]?.front) || Boolean(action.front && rest[to - 1].front);
+    this.emit('change');
+    return null;
+  }
+
+  removeFromQueue({ id } = {}) {
+    const action = this.queue.find((waiting) => waiting.id === id);
+    if (!action) return 'This action is no longer in the queue';
+    this.queue = this.queue.filter((waiting) => waiting !== action);
+    if (action.grant) this.remote.finish(action.grant, 'revoked');
+    this.emit('log', 'info', formatMessage('{item} of {user} removed from the queue', { item: action.item.name, user: action.user }));
+    this.emit('change');
+    return null;
+  }
+
+  /** Seconds of play time before the action at this place in the queue starts. */
+  startsIn(place) {
+    const before = [...(this.current ? [this.current] : []), ...this.queue.slice(0, place)];
+    return Math.ceil(before.reduce((sum, { remainingMs }) => sum + Math.max(0, remainingMs), 0) / 1000);
   }
 
   /** An approved control grant joins the queue like an action. */
   enqueueControl(grant) {
     const action = {
+      id: ++this.actionSequence,
       item: { id: `control-${grant.id}`, name: grant.name, type: 'control', ossmEnabled: !grant.toyControl,
         torqueMode: grant.torqueMode, torqueOutput: grant.torqueOutput },
       grant,
+      scene: grant.scene,
       user: grant.user,
       site: grant.site,
       totalMs: grant.seconds * 1000,
@@ -247,7 +373,7 @@ export class TipEngine extends EventEmitter {
       this.remote.finish(grant, 'revoked');
       return;
     }
-    this.queue.push(action);
+    this.addToQueue(action, grant.mode);
   }
 
   removeControl(grant) {
@@ -255,17 +381,31 @@ export class TipEngine extends EventEmitter {
     if (this.current?.grant === grant) this.current = null;
   }
 
-  checkGoals() {
+  /** `tip`: the tip that was just counted. Whoever reaches a goal with a control link gets it. */
+  checkGoals(tip) {
     let threshold = 0;
     for (let i = 0; i < this.goals.length; i++) {
       threshold += this.goals[i].tokens;
       if (i >= this.goalsReached && this.totalPoints >= threshold) {
         this.goalsReached = i + 1;
-        const goal = this.goals[i];
-        this.emit('log', 'info', formatMessage('goal reached: {goal}', { goal: goal.name }));
-        if (goal.action) this.enqueue({ id: `goal${i}`, mode: 'queue', ...goal.action, name: goal.action.name ?? goal.name }, { user: 'goal', site: 'goal' });
+        tip.goals.push({ name: this.goals[i].name, effect: this.goals[i].effect ?? null, ...(this.goals[i].scene ? { scene: this.goals[i].scene } : {}) });
+        this.reachGoal(this.goals[i], `goal${i}`, this.goals[i].control ? tip : { user: 'goal', site: 'goal' });
       }
     }
+  }
+
+  /** Queue the reward of a goal: its steps as one action, or a single action from an older configuration. */
+  reachGoal(goal, id, from) {
+    this.emit('log', 'info', formatMessage('goal reached: {goal}', { goal: goal.name }));
+    if (goal.control) {
+      if (this.remote.create({ ...goal.control, name: goal.name, scene: goal.scene }, from, 'goal')) this.cueScene(goal.scene, true);
+      return;
+    }
+    const segments = goalSegments(goal).map((segment) => ({ id, mode: 'queue', ...segment }));
+    const single = !segments.length && goal.action && !goal.steps;
+    const scene = this.cueScene(goal.scene, Boolean(segments.length || single));
+    if (segments.length) this.enqueue(segments[0], from, segments.slice(1), scene);
+    else if (single) this.enqueue({ id, mode: 'queue', ...goal.action, name: goal.action.name ?? goal.name }, from, [], scene);
   }
 
   // ---- Performer controls ----------------------------------------------
@@ -613,7 +753,7 @@ export class TipEngine extends EventEmitter {
       // (With the firmware's own manual mode the machine just holds its position.)
       if (!this.depthPreview && grant.manualMode && !this.nativeManual()) this.pauseViewerMotion();
       // This action already has a place. Keep it even if the queue is full.
-      this.queue.push(action);
+      this.addToQueue(action);
     }
     this.emit('change');
   }
@@ -743,7 +883,9 @@ export class TipEngine extends EventEmitter {
       if (!this.hold) {
         const grant = this.current?.grant;
         this.tickViewer(grant, dtMs);
-        this.advanceQueue(!grant || this.remote.connected(grant) ? dtMs : 0);
+        const running = !grant || this.remote.connected(grant);
+        this.runningAction = running ? this.current : null;
+        this.advanceQueue(running ? dtMs : 0);
       }
       return;
     }
@@ -786,8 +928,11 @@ export class TipEngine extends EventEmitter {
     this.tickViewer(grant, dtMs);
 
     // Timers only run while the machine really plays (and the viewer is there)
+    // A viewer's toys use up time too, also while nobody drags the machine
+    const toysRun = Boolean(grant) && engine !== 'homing' && engine !== 'idle' && this.remote.toysActive(grant);
     const running = this.toysWithoutMachine() ? this.machineStill() && (!grant || this.remote.connected(grant))
-      : (playing || dragging) && (!grant || this.remote.connected(grant));
+      : (playing || dragging || toysRun) && (!grant || this.remote.connected(grant));
+    this.runningAction = running ? this.current : null;
     this.advanceQueue(running ? dtMs : 0);
 
     // Keep an active toy action distinct from an empty queue (no parking or idle pattern).
@@ -855,14 +1000,14 @@ export class TipEngine extends EventEmitter {
     if (grant) {
       // Entering a viewer's turn or lowering a limit must clamp the *next*
       // command immediately, even when the previous action allowed more.
-      const max = this.remote.maxValues();
+      const max = this.remote.maxValues(grant);
       this.commanded.speed = Math.min(this.commanded.speed, max.speed);
       if (this.sent.speed > max.speed) delete this.sent.speed;
       if (this.commanded.depth !== null) {
         this.commanded.depth = clamp(this.commanded.depth, this.limits.minDepth, max.depth);
       }
       if (this.sent.depth > max.depth || this.sent.depth < this.limits.minDepth) delete this.sent.depth;
-      const maxStroke = Math.min(max.stroke, this.commanded.depth ?? t.depth);
+      const maxStroke = Math.min(max.stroke, Math.max(0, (this.commanded.depth ?? t.depth) - max.from));
       if (this.commanded.stroke !== null) {
         this.commanded.stroke = Math.min(this.commanded.stroke, maxStroke);
       }
@@ -903,7 +1048,9 @@ export class TipEngine extends EventEmitter {
     // speed limit still bounds how fast it gets there.
     const depthStep = target.manual ? Infinity : this.limits.depthRampPerSecond * dt;
     if (this.ramp('depth', t.depth, depthStep)) update.depth = this.commanded.depth;
-    if (this.ramp('stroke', Math.min(t.stroke, this.commanded.depth ?? t.depth), this.limits.strokeRampPerSecond * dt)) {
+    // A viewer's strokes never pull back past the start of their range
+    const floor = grant ? this.remote.maxValues(grant).from : 0;
+    if (this.ramp('stroke', Math.min(t.stroke, Math.max(0, (this.commanded.depth ?? t.depth) - floor)), this.limits.strokeRampPerSecond * dt)) {
       update.stroke = this.commanded.stroke;
     }
     if (this.sent.sensation === undefined || Math.abs(this.sent.sensation - t.sensation) >= SEND_EPSILON) {
@@ -917,12 +1064,17 @@ export class TipEngine extends EventEmitter {
 
   advanceQueue(dtMs) {
     if (this.current && dtMs > 0) {
+      if (this.current.scene) {
+        // The action really runs now: not while homing, paused or waiting for the viewer
+        this.emit('cue', { scene: this.current.scene });
+        this.current.scene = null;
+      }
       this.current.remainingMs -= dtMs;
       if (this.current.remainingMs <= 0) {
         if (this.current.grant) this.remote.finish(this.current.grant, 'done');
         this.current = null;
         this.emit('change');
-      }
+      } else this.advanceSteps(this.current);
     }
     if (this.toyOnly) {
       while (this.queue[0]?.grant && !this.queue[0].grant.toyControl) this.remote.finish(this.queue.shift().grant, 'revoked');
@@ -931,6 +1083,14 @@ export class TipEngine extends EventEmitter {
       this.current = this.queue.shift();
       this.emit('log', 'info', `start ${this.current.item.name} (${this.current.user})`);
       this.emit('change');
+    }
+  }
+
+  /** On to the next item of this action once only the time of the items after it remains. */
+  advanceSteps(action) {
+    while (action.next?.length
+        && action.remainingMs <= action.next.reduce((sum, { seconds }) => sum + seconds * 1000, 0)) {
+      action.item = action.next.shift();
     }
   }
 
@@ -1171,12 +1331,15 @@ export class TipEngine extends EventEmitter {
         remaining: Math.max(0, Math.ceil(this.current.remainingMs / 1000)),
         total: Math.round(this.current.totalMs / 1000),
       },
-      queue: this.queue.map((a) => ({ name: a.item.name, control: Boolean(a.grant), user: a.user, site: a.site, seconds: Math.ceil(a.remainingMs / 1000) })),
+      queue: this.queue.map((a, i) => ({ id: a.id, startsIn: this.startsIn(i), name: a.item.name, control: Boolean(a.grant), user: a.user, site: a.site, seconds: Math.ceil(a.remainingMs / 1000) })),
       controls: this.remote.list(),
+      viewer: this.remote.features(),
       goal,
       totalPoints: this.totalPoints,
       recentTips: this.recentTips,
-      tipMenu: this.tipMenu.map((i) => ({ name: i.name, min: i.min, max: i.max, seconds: i.seconds })),
+      showSince: this.showSince,
+      attachments: { version: this.attachmentsVersion, selected: this.attachment?.id ?? '' },
+      tipMenu: this.tipMenu.map((i) => ({ name: i.name, min: i.min, max: i.max, seconds: i.steps ? i.steps.reduce((sum, step) => sum + stepSeconds(step), 0) : i.seconds })),
       limits: this.limits,
       behavior: this.behavior,
       overlay: this.overlay,

@@ -49,6 +49,7 @@ async function injectOpenTabs() {
 
 async function host() {
   const config = await loadConfig();
+  const { shows } = await api.storage.local.get('shows');
   const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
   const requests = new Map();
   let nextPage = 1;
@@ -63,6 +64,9 @@ async function host() {
         break;
       case 'save':
         await api.storage.local.set({ config: message.config });
+        break;
+      case 'save-shows':
+        await api.storage.local.set({ shows: message.shows });
         break;
       case 'fetch': {
         const controller = new AbortController();
@@ -99,7 +103,7 @@ async function host() {
         break;
     }
   };
-  worker.postMessage({ type: 'init', config, overlayToken: overlayToken() });
+  worker.postMessage({ type: 'init', config, shows, overlayToken: overlayToken() });
 
   // Tips and status from the cam site tabs (content/tips.js)
   api.runtime.onMessage.addListener((message, sender, sendResponse) => {

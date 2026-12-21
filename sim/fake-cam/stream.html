@@ -38,8 +38,8 @@
   addEventListener('resize', fit);
   fit();
   fetch('/config.json').then((r) => r.json()).then((c) => {
-    const extra = location.hash.slice(1);
-    document.getElementById('overlay').src = `${c.appUrl}/overlay.html#token=${encodeURIComponent(c.appToken)}${extra ? `&${extra}` : ''}`;
+    const extra = ['preview=1', location.hash.slice(1)].filter(Boolean).join('&');
+    document.getElementById('overlay').src = `${c.appUrl}/overlay.html#token=${encodeURIComponent(c.appToken)}&${extra}`;
   });
 </script>
 </body>

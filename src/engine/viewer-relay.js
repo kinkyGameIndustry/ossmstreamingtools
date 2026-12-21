@@ -1,4 +1,4 @@
-// The helper can only relay the three public viewer operations. No panel API dispatch.
+// The helper can only relay the public viewer operations. No panel API dispatch.
 import { motionData } from '../server/api.js';
 import { motionRange } from '../ossm/link.js';
 
@@ -30,6 +30,8 @@ export function viewerRelay(engine, link) {
       const problem = remote.input(grant, body);
       return problem ? error(409, problem) : { status: 200, body: { ok: true } };
     }
+    const answer = remote.handle(grant, route, body);
+    if (answer) return answer;
     if (route !== 'poll') return error(404, 'Not found');
     if (['ready', 'active'].includes(grant.status)) {
       if (!leases.has(grant)) remote.presence(grant, true);

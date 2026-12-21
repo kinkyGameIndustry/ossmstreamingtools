@@ -245,3 +245,24 @@ test('server loss allows OSSM alone but cannot bypass a toy-only hold', async ()
     }
   }
 });
+
+test('the default toy can be assigned next to another toy, and the strongest wins when both are the same', async () => {
+  const { ToyOutput } = await import('../src/toys/output.js');
+  const toys = new ToyOutput(() => {});
+  toys.configure({ route: 'toys', provider: 'buttplug', maxIntensity: 0.5 });
+  await toys.pending;
+  toys.buttplug.ready = true;
+  toys.buttplug.add({
+    DeviceIndex: 2, DeviceName: 'Demo',
+    DeviceMessages: { ScalarCmd: [{ ActuatorType: 'Vibrate' }, { ActuatorType: 'Vibrate' }] },
+  });
+  toys.buttplug.setLevel = async () => {};
+  const [a, b] = toys.buttplug.outputs();
+  toys.buttplug.select(2, 0);
+  const levels = (...toyOutputs) => {
+    toys.update(0, 10, { action: { item: { toyOutputs } } });
+    return toys.status().active.map(({ id, level }) => [id, level]);
+  };
+  assert.deepEqual(levels({ id: 'default', intensity: 0.2 }, { id: b.id, intensity: 0.3 }), [[a.id, 0.2], [b.id, 0.3]]);
+  assert.deepEqual(levels({ id: 'default', intensity: 0.4 }, { id: a.id, intensity: 0.1 }), [[a.id, 0.4]]);
+});

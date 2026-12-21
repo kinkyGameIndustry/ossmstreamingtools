@@ -7,10 +7,15 @@ import { ToyOutput } from './toys/output.js';
 import { OssmLink } from './ossm/link.js';
 import { FirmwareUpdater } from './ossm/firmware.js';
 import { TipEngine } from './engine/engine.js';
+import { SceneSwitcher } from './engine/scene-switcher.js';
+import { ShowHistory } from './engine/show-history.js';
+import { cleanForward, TipForwarder, validateForwards } from './engine/tip-forwarder.js';
 import { describePatterns } from './engine/pattern-previews.js';
 import { ChaturbateSource } from './sources/chaturbate.js';
-import { applyConnection, editableSettings, validateSettings, DEFAULT_SITE_TOKEN_VALUES, DEFAULT_TOYS, PAGE_SITES } from './settings.js';
+import { applyConnection, editableSettings, limitsFrom, validateSettings, DEFAULT_SITE_TOKEN_VALUES, DEFAULT_TOYS, PAGE_SITES } from './settings.js';
 import { formatMessage } from '../public/messages.js';
+import { shownAttachment } from '../public/overlay-layout.js';
+import { cleanLayouts, MAX_LAYOUTS } from '../public/panel-layout.js';
 
 const TICK_MS = 100;
 /** A tab that reads a site's chat counts as gone when it has not reported for this long. */
@@ -33,11 +38,15 @@ export function codeRefusal(reason) {
 /**
  * `config` is the whole configuration (changed in place), `saveConfig()` stores
  * it, `log(level, message)` reports, `upload` sends firmware to the machine.
+ * `shows` is what `saveShows(data)` stored before: the current show and the totals of earlier ones.
  * `features.viewerLinks` is false when viewer links are disabled.
  */
-export function createApp({ config, saveConfig, log, upload, features = {} }) {
+export function createApp({ config, saveConfig, log, upload, shows = null, saveShows, features = {} }) {
   const viewerLinks = features.viewerLinks !== false;
-  if (!viewerLinks) config.tipMenu = (config.tipMenu ?? []).filter((item) => item.type !== 'control');
+  if (!viewerLinks) {
+    config.tipMenu = (config.tipMenu ?? []).filter((item) => item.type !== 'control');
+    config.goals = (config.goals ?? []).filter((goal) => !goal.control);
+  }
 
   const link = new OssmLink(config.ossm ?? {});
   const engine = new TipEngine(config, link);
@@ -52,7 +61,18 @@ export function createApp({ config, saveConfig, log, upload, features = {} }) {
     say('warn', message);
     if (!engine.hold) engine.pause();
   }, () => engine.emit('change'));
+  // Scenes in OBS: the overlay there switches them
+  const scenes = new SceneSwitcher({
+    send: (name) => engine.emit('obs-scene', { name }), log: say, changed: () => engine.emit('change'),
+  });
+  engine.on('cue', ({ scene }) => { if (scene) scenes.show(scene); });
+  const history = new ShowHistory({ engine, saved: shows, save: saveShows, log: say });
+  const forwarder = new TipForwarder({ log: say });
+  forwarder.configure(config.forwards);
+  engine.on('tip', (tip) => forwarder.tip(tip));
+  let layoutsVersion = Date.now();
   toys.configure({ ...DEFAULT_TOYS, ...config.toys });
+  toys.onLevels = () => engine.emit('toy-levels');
   engine.on('change', () => {
     if (engine.hold && !toys.testTimer) toys.stop();
   });
@@ -83,6 +103,7 @@ export function createApp({ config, saveConfig, log, upload, features = {} }) {
   // Tips per site this session (the list in the snapshot only keeps the latest)
   const sessionCounts = new Map();
   function addTip(tip) {
+    history.roll();
     const result = engine.addTip(tip);
     if (result.accepted) {
       const count = sessionCounts.get(tip.site) ?? { tips: 0, tokens: 0 };
@@ -185,14 +206,19 @@ export function createApp({ config, saveConfig, log, upload, features = {} }) {
     const enabled = toys.config.route !== 'ossm';
     if (enabled && !engine.hold && !toys.canPlay()) engine.pause();
     engine.tick(Math.min(now - last, 500));
+    scenes.tick();
     if (enabled && !engine.hold) {
       const current = engine.current;
       const playing = engine.toyOnly || (engine.toysWithoutMachine() ? engine.machineStill() : !engine.startupHoming && link.info.state?.engine === 'playing'
         && link.info.state.pattern === link.patternIndex(current?.item.pattern));
-      if (playing && current?.grant?.toyControl && engine.remote.connected(current.grant)) {
-        const level = Math.min(engine.remote.maxValues().speed, current.grant.input.speed);
-        toys.update(level, current.remainingMs / 1000, { action: current });
-      } else if (playing && current && !current.grant) {
+      if (current?.grant) {
+        // The rhythm follows the time of the turn, in steps the toy connection can keep up with
+        const step = toys.config.provider === 'xtoys' ? 1000 : 250;
+        const seconds = Math.floor((current.totalMs - current.remainingMs) / step) * step / 1000;
+        if (engine.runningAction === current && current.grant.toys.length) {
+          toys.update(0, current.remainingMs / 1000, { action: current, outputs: engine.remote.toyOutputs(current.grant, seconds) });
+        } else toys.stop();
+      } else if (playing && current) {
         const level = Math.min(toys.config.maxIntensity, Math.max(0, current.item.toyIntensity ?? current.item.speed ?? 0));
         toys.update(level, current.remainingMs / 1000, { action: current });
       } else toys.stop();
@@ -220,7 +246,7 @@ export function createApp({ config, saveConfig, log, upload, features = {} }) {
     stop() {
       clearInterval(timer);
       for (const source of sources) source.stop();
-      const stopped = toys.shutdown();
+      const stopped = Promise.all([toys.shutdown(), history.flush()]);
       link.stopMachine();
       link.stop();
       return stopped;
@@ -274,6 +300,83 @@ export function createApp({ config, saveConfig, log, upload, features = {} }) {
       return engine[action]();
     },
 
+    /** Which scenes OBS has and whether the overlay may switch them. */
+    obsStatus() { return scenes.status(); },
+    obsReport(report) { scenes.report(report); },
+    /** Try a scene from the settings. */
+    obsTest(body) { return scenes.show({ name: String(body?.name ?? ''), seconds: 5 }); },
+
+    /** The performer switches the scene in the panel. */
+    obsScene(body) { return scenes.go(String(body?.name ?? '')); },
+
+    /** Ends the show: its totals go to the earlier shows. */
+    newShow() { history.startNew(); },
+    earlierShows() { return history.shows; },
+    showsVersion() { return history.version; },
+    changeShows(body) { return history.change(body); },
+
+    /** Panel layouts with a name, the same in every browser. */
+    layouts() { return { version: layoutsVersion, layouts: config.panelLayouts ?? [] }; },
+    async changeLayouts(body) {
+      const list = config.panelLayouts ?? [];
+      if (body?.remove !== undefined) config.panelLayouts = list.filter(({ id }) => id !== body.remove);
+      else {
+        const [layout] = cleanLayouts([body?.layout]);
+        if (!layout) return 'This layout cannot be saved';
+        const at = list.findIndex(({ id }) => id === layout.id);
+        if (at < 0 && list.length >= MAX_LAYOUTS) return `You can keep ${MAX_LAYOUTS} layouts. Delete one first.`;
+        config.panelLayouts = at < 0 ? [...list, layout] : list.with(at, layout);
+      }
+      layoutsVersion += 1;
+      await saveConfig();
+      engine.emit('change');
+      return null;
+    },
+
+    forwardStatus() { return forwarder.status(); },
+    forwardState() { return forwarder.states; },
+    /** Tries a program as it is filled in, also before it is saved. */
+    async forwardTest(body) {
+      const errors = [];
+      const target = cleanForward({ ...body, enabled: true }, config.forwards, errors);
+      return errors[0] ?? forwarder.test(target);
+    },
+    forwardActions(body) { return forwarder.actions(body?.url); },
+
+    limits() { return limitsFrom(config.limits, []); },
+    /** One or more comfort limits from the panel. Returns an error text. */
+    async changeLimits(body) {
+      const before = app.limits();
+      const given = Object.entries(body ?? {});
+      if (!given.length || given.some(([key, value]) => !Object.hasOwn(before, key) || !Number.isFinite(value))) return 'Unknown limit';
+      const errors = [];
+      const limits = limitsFrom({ ...before, ...body }, errors);
+      if (errors.length) return errors[0].replace('Comfort: ', '');
+      config.limits = limits;
+      engine.setLimits(limits); // first the machine, then the file
+      await saveConfig();
+      return null;
+    },
+
+    /** The pictures to choose from in the panel. */
+    attachments() {
+      return {
+        selected: config.attachment ?? '',
+        items: (config.attachments ?? []).map(({ id, name, ...item }) => ({ id, name, ...shownAttachment(item) })),
+      };
+    },
+
+    async chooseAttachment(body) {
+      const id = String(body?.id ?? '');
+      const error = engine.chooseAttachment(id);
+      if (error) return error;
+      config.attachment = id;
+      await saveConfig();
+      return null;
+    },
+
+    toyLevels() { return toys.levels(); },
+
     toyStatus() { return { ...toys.status(), route: toys.config.route, canPlay: toys.canPlay() }; },
 
     async toyCommand(body) {
@@ -309,10 +412,17 @@ export function createApp({ config, saveConfig, log, upload, features = {} }) {
       return null;
     },
 
+    /** What saving would make of these settings. */
+    checkSettings(input) {
+      const { settings, errors } = validateSettings(input);
+      return { settings, errors };
+    },
+
     getSettings() {
       return {
         settings: editableSettings(config),
-        patterns: link.info.hello?.patterns?.map((p) => p.name) ?? [],
+        // Torque is a setting of its own, not a movement to choose
+        patterns: link.info.hello?.patterns?.map((p) => p.name).filter((name) => name !== 'Torque') ?? [],
         patternDetails: describePatterns(link.info.hello?.patterns),
         sites: [...PAGE_SITES, 'test'],
         defaultTokenValues: DEFAULT_SITE_TOKEN_VALUES,
@@ -321,8 +431,13 @@ export function createApp({ config, saveConfig, log, upload, features = {} }) {
     },
 
     async saveSettings(body) {
-      const { settings, connection, errors } = validateSettings(body);
-      if (!viewerLinks && settings.tipMenu.some((item) => item.type === 'control')) {
+      // Without a choice of its own the page keeps the attachment chosen in the panel meanwhile
+      // and the panel layouts, which are only sent after a backup. Comfort limits can be changed in both
+      const { settings, connection, errors } = validateSettings({
+        ...body, limits: body?.limits ?? config.limits, attachment: body?.attachment ?? config.attachment, panelLayouts: body?.panelLayouts ?? config.panelLayouts,
+      });
+      const forwards = body?.forwards === undefined ? config.forwards : validateForwards(body.forwards, config.forwards, errors);
+      if (!viewerLinks && [...settings.tipMenu, ...settings.goals].some((item) => item.type === 'control' || item.control)) {
         errors.push('Control by tipper is not available here');
       }
       if (connection?.chaturbateApi.enabled && !connection.chaturbateApi.url && !config.sources?.chaturbate?.url) {
@@ -380,12 +495,15 @@ export function createApp({ config, saveConfig, log, upload, features = {} }) {
           }
         } else engine.pause();
         for (const grant of engine.remote.grants.values()) {
-          if (grant.toyControl || nextToys.route === 'toys') engine.remote.revoke(grant.id);
+          if (grant.toys.length || nextToys.route === 'toys') engine.remote.revoke(grant.id);
         }
         toys.configure(nextToys);
         config.toys = nextToys;
       }
+      if (JSON.stringify(config.panelLayouts ?? []) !== JSON.stringify(settings.panelLayouts)) layoutsVersion += 1;
       Object.assign(config, settings);
+      if (forwards) config.forwards = forwards;
+      forwarder.configure(config.forwards);
       const changed = applyConnection(config, connection);
       await saveConfig();
       engine.configure(config);

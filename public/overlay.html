@@ -4,83 +4,118 @@
 <meta charset="utf-8">
 <title>OSSM Overlay</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="overlay-fonts.css">
 <style>
-  /* OBS Browser Source: transparent page, 1920x1080. Options in the URL after #:
-     token=...  (required)   side=right   menu=1 (show the tip menu with amounts)   scale=1.2 */
+  /* OBS Browser Source: transparent page, 1920x1080. Settings > OBS overlay decides what is where.
+     Options in the URL after #: token=... (required)   site=...
+     side=right, menu=1 or scale=1.2 show the classic corner instead of the saved layout. */
   :root {
-    --card: rgba(16, 14, 24, 0.78);
+    --card: rgba(16, 14, 24, .78);
     --text: #f5f3ff;
     --muted: #b9b3d6;
+    --track: rgba(255,255,255,.14);
     --accent: #ff4fa3;
     --accent-2: #8b5cf6;
     --ok: #34d399;
     --warn: #fbbf24;
     --bad: #f87171;
+    --radius: 14px;
+    --border: none;
+    --shadow: 0 4px 18px rgba(0,0,0,.35);
+    --text-shadow: none;
   }
-  html, body { margin: 0; background: transparent; color: var(--text); font: 600 20px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
-  #wrap { position: absolute; bottom: 32px; left: 32px; width: 420px; display: flex; gap: 12px; transform-origin: bottom left; }
-  #wrap.right { left: auto; right: 32px; transform-origin: bottom right; flex-direction: row-reverse; }
-  .stack { flex: 1; display: flex; flex-direction: column; gap: 10px; }
-  .card { background: var(--card); border-radius: 14px; padding: 12px 16px; backdrop-filter: blur(6px); box-shadow: 0 4px 18px rgba(0,0,0,.35); }
-  .label { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
-  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-  .bar { height: 10px; border-radius: 5px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 8px; }
-  .bar > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent-2), var(--accent)); transition: width .4s ease; }
-  #status { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; }
-  #dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
-  #current-name { font-size: 24px; }
-  #current-user, #queue { color: var(--muted); font-size: 15px; }
-  #tips { display: flex; flex-direction: column; gap: 4px; font-size: 16px; }
+  html, body { margin: 0; height: 100%; background: transparent; color: var(--text); font: 600 20px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  body[data-theme=neon] { --card: rgba(7, 6, 18, .62); --muted: #b8c4e8; --border: 2px solid color-mix(in srgb, var(--accent) 80%, transparent); --shadow: 0 0 18px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 0 14px color-mix(in srgb, var(--accent) 18%, transparent); --text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 70%, transparent); }
+  body[data-theme=solid] { --card: #14121d; --radius: 0px; --shadow: none; }
+  body[data-theme=light] { --card: rgba(255,255,255,.92); --text: #1b1730; --muted: #5d5878; --track: rgba(27,23,48,.14); --ok: #0f9f6e; --warn: #b7791f; --bad: #d43d3d; }
+  body[data-theme=clear] { --card: transparent; --shadow: none; --muted: #e4e0f5; --track: rgba(255,255,255,.3); --text-shadow: 0 1px 3px #000, 0 0 8px rgba(0,0,0,.8); }
+  #stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  .element { position: absolute; display: flex; text-shadow: var(--text-shadow); }
+  .element.hug { align-items: flex-start; }
+  .element.hug[data-low=true] { align-items: flex-end; }
+  .element.card, .element.hug > .body { border-radius: var(--radius); }
+  .element.card:not(.hug), .element.card.hug > .body { background: var(--card); border: var(--border); box-shadow: var(--shadow); box-sizing: border-box; }
+  body[data-theme=glass] .element.card:not(.hug), body[data-theme=glass] .element.card.hug > .body { backdrop-filter: blur(6px); }
+  body[data-theme=solid] .element.card:not(.hug), body[data-theme=solid] .element.card.hug > .body { border-top: 4px solid var(--accent); }
+  .body { flex: none; box-sizing: border-box; transform-origin: 0 0; min-width: 0; }
+  .element.hug[data-low=true] > .body { transform-origin: 0 100%; }
+  .text-card { padding: 10px 16px; display: flex; flex-direction: column; justify-content: center; }
+  .label { font-size: 13px; line-height: 20px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; white-space: nowrap; }
+  .row > :first-child, .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar { height: 10px; flex: none; border-radius: 5px; background: var(--track); overflow: hidden; margin-top: 7px; }
+  .bar > div { height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, var(--accent-2), var(--accent)); transition: width .4s ease; }
+  .state { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+  .dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--muted); }
+  .name { font-size: 23px; }
+  .small { color: var(--muted); font-size: 15px; }
+  .list { display: grid; gap: 0 28px; }
+  .list > div { line-height: 27px; font-size: 16px; }
   .tip { animation: pop .5s ease; }
   .tip b { color: var(--accent); }
+  body[data-theme=clear] .tip b { color: var(--accent-2); }
   @keyframes pop { from { transform: translateX(-12px); opacity: 0; } }
-  #stroke { width: 22px; border-radius: 11px; background: var(--card); position: relative; overflow: hidden; }
-  #stroke > div { position: absolute; left: 3px; right: 3px; height: 16px; border-radius: 8px; background: var(--accent); bottom: 3px; box-shadow: 0 0 12px var(--accent); }
-  #menu .item { display: flex; justify-content: space-between; font-size: 16px; }
+  .stroke { border-radius: 99px !important; overflow: hidden; }
+  .knob { position: absolute; border-radius: 99px; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+  .turn { position: absolute; left: 50%; top: 50%; }
+  .element.toys { flex-direction: column; align-items: stretch; }
+  .toys canvas { flex: 1; min-height: 0; width: 100%; display: block; }
+  .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 20px; padding: 2px 12px 6px; font-size: 16px; text-shadow: 0 1px 3px rgba(0,0,0,.7); overflow: hidden; }
+  body[data-theme=light] .card > .legend { text-shadow: none; }
+  .legend span { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .legend i { width: 16px; height: 5px; border-radius: 3px; background: var(--color); box-shadow: 0 0 8px var(--color); }
+  .levels { flex: 1; min-height: 0; overflow: hidden; display: grid; align-content: center; gap: 9px; padding: 10px 16px; font-size: 16px; }
+  .levels > div { display: grid; grid-template-columns: minmax(0, 2fr) 3fr; gap: 14px; align-items: center; }
+  .levels.bare > div { grid-template-columns: 1fr; }
+  .levels .bar { margin: 0; height: 12px; }
+  .levels .bar > div { background: var(--color); box-shadow: 0 0 10px var(--color); transition: width .2s linear; }
+  .words { white-space: pre; font-size: 40px; line-height: 1.2; padding: 2px 14px; font-variant-numeric: tabular-nums; }
+  .words .minor { opacity: .82; }
+  .digit { display: inline-block; width: 1ch; text-align: center; }
+  .picture { overflow: hidden; }
+  .picture img { width: 100%; height: 100%; }
+  .picture > div { flex: 1; display: grid; place-content: center; border: 3px dashed rgba(255,255,255,.5); color: #fff; font-size: 24px; }
   .hidden { display: none !important; }
+  .element.alert { z-index: 90 !important; }
+  #effects { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 80; pointer-events: none; }
+  #webcam { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #webcam-note { position: fixed; top: 32px; left: 50%; transform: translateX(-50%); background: rgba(16,14,24,.78); color: #f5f3ff; border-radius: 10px; padding: 8px 14px; font-size: 22px; white-space: nowrap; }
 </style>
 </head>
 <body>
-<div id="wrap">
-  <div id="stroke" class="hidden"><div id="knob"></div></div>
-  <div class="stack">
-    <div class="card">
-      <div class="row">
-        <span id="status"><span id="dot"></span><span id="status-text">Connecting…</span></span>
-      </div>
-      <div id="current" class="hidden">
-        <div class="row" style="margin-top:6px"><span id="current-name"></span><span id="current-time"></span></div>
-        <div id="current-user"></div>
-        <div class="bar"><div id="current-bar"></div></div>
-      </div>
-      <div id="queue" class="hidden" style="margin-top:6px"></div>
-    </div>
-    <div id="goal" class="card hidden">
-      <div class="row"><span class="label" id="goal-label">Goal</span><span id="goal-count"></span></div>
-      <div id="goal-name"></div>
-      <div class="bar"><div id="goal-bar"></div></div>
-    </div>
-    <div id="menu" class="card hidden"><div class="label" id="menu-label">Tip menu</div><div id="menu-items"></div></div>
-    <div id="tips-card" class="card hidden"><div class="label">Latest tips</div><div id="tips"></div></div>
-  </div>
-</div>
+<img id="webcam" class="hidden" alt="">
+<div id="webcam-note" class="hidden">Your camera for viewers · only in this preview</div>
+<div id="stage"><canvas id="effects"></canvas></div>
 <script type="module">
-  import { connect, options, escapeHtml } from './client.js';
+  import { connect, options, post } from './client.js';
   import { formatMessage } from './messages.js';
-  import { tokenRange } from './overlay-amounts.js';
+  import { previewSnapshot, tokenRange } from './overlay-amounts.js';
+  import { classicElements, clockLines, elementsOf, fontFamily, HEIGHT, motorLook, sameAttachment, timerText, WIDTH } from './overlay-layout.js';
+  import { createEffects } from './overlay-effects.js';
+  import { playSound } from './overlay-sounds.js';
+  import { createMachine } from './machine-view.js';
+  import { connectObs } from './obs-scenes.js';
 
   const $ = (id) => document.getElementById(id);
-  // Settings come from the app (Settings > Overlay); options in the URL win
-  let o = {};
-  const site = options.get('site');
-  function applyOverlay(settings) {
-    o = { ...settings };
-    if (options.has('side')) o.side = options.get('side');
-    if (options.has('scale')) o.scale = Number(options.get('scale'));
-    if (options.has('menu')) o.showMenu = options.get('menu') === '1';
-    $('wrap').classList.toggle('right', o.side === 'right');
-    $('wrap').style.transform = o.scale > 0 && o.scale !== 1 ? `scale(${o.scale})` : '';
+  const stage = $('stage');
+  const preview = options.has('preview');
+  let site = options.get('site');
+  let o = {}; // the overlay settings
+  let offline = 'Connecting…';
+
+  const make = (tag, className = '', ...children) => {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.append(...children);
+    return node;
+  };
+
+  function fit() {
+    const scale = Math.min(innerWidth / WIDTH, innerHeight / HEIGHT);
+    stage.style.transform = `scale(${scale}) translate(-50%, -50%)`;
   }
+  addEventListener('resize', fit);
+  fit();
 
   const statusOf = (s) => {
     if (s.toys?.route === 'toys') {
@@ -97,99 +132,633 @@
     return ['Ready for tips', 'var(--ok)'];
   };
 
-  function renderTips(tips, mode) {
-    const list = $('tips');
-    const previous = new Map(Array.from(list.children, (row) => [row.dataset.tip, row]));
-    const occurrences = new Map();
-    for (const [index, tip] of tips.entries()) {
-      let key = String(tip.id);
-      if (tip.id == null) {
-        const fields = JSON.stringify([tip.at, tip.site, tip.user, tip.tokens, tip.item]);
-        const occurrence = occurrences.get(fields) ?? 0;
-        occurrences.set(fields, occurrence + 1);
-        key = `${fields}-${occurrence}`;
-      }
-      let row = previous.get(key);
-      if (!row) {
-        row = document.createElement('div');
-        row.className = 'tip';
-        row.dataset.tip = key;
-      }
-      const amount = mode === 'points' ? `${Math.round(tip.points)} pt`
-        : mode === 'tokens' ? `${tip.tokens} tokens${tip.site === site ? '' : ` · ${tip.site}`}` : '';
-      const html = `${escapeHtml(o.showNames === false ? 'someone' : tip.user)}${amount ? ` <b>${escapeHtml(amount)}</b>` : ''}${tip.item ? ` → ${escapeHtml(tip.item)}` : ''}`;
-      if (row.dataset.html !== html) {
-        row.dataset.html = html;
-        row.innerHTML = html;
-      }
-      if (list.children[index] !== row) list.insertBefore(row, list.children[index] ?? null);
-      previous.delete(key);
-    }
-    for (const row of previous.values()) row.remove();
+  // ---- The elements. Each gets its node and returns what to do with new data -----------------
+
+  /**
+   * Text keeps its proportions: it is laid out around its normal size and then scaled to the box.
+   * Returns the size in unscaled pixels.
+   */
+  function scaleText(body, { w, h }, baseHeight, hug) {
+    const scale = Math.min(w / 420, h / baseHeight);
+    Object.assign(body.style, { width: `${w / scale}px`, height: hug ? '' : `${h / scale}px`, transform: `scale(${scale})`, marginRight: `${w - w / scale}px` });
+    return { width: w / scale, height: h / scale };
   }
 
+  /** How many rows of a list fit, next to and below each other. */
+  function listRoom(list, { width, height }, wanted) {
+    const columns = Math.max(1, Math.min(wanted, Math.floor((width - 4) / 328)));
+    list.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
+    return Math.max(1, Math.floor((height - 42) / 27)) * columns;
+  }
+
+  // Words are measured again once their font is there
+  let fontsLoaded = 0;
+  document.fonts.addEventListener('loadingdone', () => { fontsLoaded++; again(); });
+
+  /** Every digit equally wide, so a running clock stands still in any font. */
+  const steady = (text) => text.split(/(\d)/).map((part) => (/^\d$/.test(part) ? make('span', 'digit', part) : part));
+
+  /** Words that fill their box. `lines`: [text, size, running, color] each; `scroll`: they run from right to left. */
+  function createWords(node) {
+    const inner = make('div', 'body words');
+    node.append(inner);
+    node.style.alignItems = 'flex-start';
+    let shown = '';
+    let running;
+    return (lines, { w, h, font, align, color }, scroll = false) => {
+      const key = JSON.stringify([lines, w, h, font, align, color, scroll, o.font, fontsLoaded]);
+      if (key === shown) return;
+      shown = key;
+      node.classList.toggle('hidden', !lines.some(([text]) => text));
+      running?.cancel();
+      inner.replaceChildren(...lines.map(([text, size, running, own]) => {
+        const line = make('div', size < 1 ? 'minor' : '', ...(running ? steady(text) : [text || ' ']));
+        line.style.fontSize = `${40 * size}px`;
+        line.style.color = own ?? '';
+        return line;
+      }));
+      Object.assign(inner.style, { transform: '', fontFamily: fontFamily(font), textAlign: align, color });
+      node.style.overflow = scroll ? 'hidden' : '';
+      const [width, height] = [inner.offsetWidth, inner.offsetHeight];
+      if (!width) { shown = ''; return; }
+      const scale = scroll ? h / height : Math.min(w / width, h / height);
+      const at = (x) => `translate(${x}px, ${(h - height * scale) / 2}px) scale(${scale})`;
+      inner.style.transform = at({ left: 0, center: .5, right: 1 }[align] * (w - width * scale));
+      if (scroll) running = inner.animate([{ transform: at(w) }, { transform: at(-width * scale) }], { duration: (w + width * scale) / .13, iterations: Infinity });
+    };
+  }
+
+  const ELEMENTS = {
+    status(node) {
+      const dot = make('span', 'dot');
+      const text = make('span', 'cut');
+      const name = make('span', 'name');
+      const time = make('span', 'name');
+      const who = make('div', 'small cut');
+      const bar = make('div');
+      const current = make('div', '', make('div', 'row', name, time), who, make('div', 'bar', bar));
+      const next = make('div', 'small cut');
+      const body = make('div', 'body text-card', make('div', 'state', dot, text), current, next);
+      node.append(body);
+      return { render(s, element) {
+        const [state, color] = offline ? [offline, 'var(--bad)'] : statusOf(s);
+        text.textContent = state;
+        dot.style.background = color;
+        current.classList.toggle('hidden', !s.current);
+        const { queue } = s;
+        // A tip that waits gets its own line, so make room for it
+        scaleText(body, element, s.current ? (queue.length ? 142 : 122) : 70);
+        if (s.current) {
+          const shown = o.showNames !== false && s.current.user;
+          name.textContent = s.current.name;
+          time.textContent = `${s.current.remaining}s`;
+          who.textContent = s.current.control
+            ? formatMessage(s.current.connected ? '{user} has control' : 'waiting for {user}…', { user: shown || 'someone' })
+            : shown ? formatMessage('by {user}', { user: shown }) : '';
+          bar.style.width = `${100 * (1 - s.current.remaining / Math.max(1, s.current.total))}%`;
+        }
+        next.classList.toggle('hidden', !queue.length);
+        next.textContent = queue.length ? formatMessage('Next: {name}', { name: queue[0].name }) + (queue.length > 1 ? ` (+${queue.length - 1})` : '') : '';
+      } };
+    },
+
+    alert(node) {
+      node.classList.add('alert', 'hidden');
+      const write = createWords(node);
+      let element = null;
+      let showing = null;
+      let timer;
+      const draw = () => {
+        // Only the preview shows an example, so you can see what you move
+        const item = showing ?? (draft ? { user: 'example_viewer', tokens: 25, points: 25, item: 'Example action', status: 'queued' } : null);
+        node.classList.toggle('hidden', !item);
+        if (!item) return;
+        const accent = element.color ? undefined : o.theme === 'clear' ? 'var(--accent-2)' : 'var(--accent)';
+        const amount = element.amount ? amountOf(item) : '';
+        write(item.goal ? [['Goal reached!', 1, false, accent], [item.goal.name, .6]] : [
+          [o.showNames === false || !item.user ? 'Someone' : item.user, 1, false, accent],
+          [amount ? `tipped ${amount}` : 'sent a tip', .6],
+          ...(element.action && item.item && item.status === 'queued' ? [[`→ ${item.item}`, .42]] : []),
+          ...(element.title ? [[element.title, .42]] : []),
+        ], { ...element, align: 'center' });
+      };
+      const FROM = {
+        pop: 'scale(.3)', slide: 'translateX(-70%)', drop: 'translateY(-160%)', flip: 'perspective(900px) rotateX(90deg)', fade: 'none',
+      };
+      return {
+        render(s, next) { element = next; draw(); },
+        show(item, ms) {
+          clearTimeout(timer);
+          for (const animation of node.getAnimations()) animation.cancel();
+          showing = item;
+          draw();
+          const away = { transform: FROM[element.entrance], opacity: 0 };
+          node.animate([away, {}], { duration: element.entrance === 'fade' ? 400 : 600, easing: element.entrance === 'fade' ? 'ease' : 'cubic-bezier(.2, 1.5, .4, 1)' });
+          timer = setTimeout(() => {
+            const out = node.animate([{}, away], { duration: 350, easing: 'ease-in', fill: 'forwards' });
+            timer = setTimeout(() => { showing = null; out.cancel(); draw(); }, 340);
+          }, ms);
+        },
+        remove: () => clearTimeout(timer),
+      };
+    },
+
+    goal(node) {
+      const label = make('span', 'label');
+      const count = make('span');
+      const name = make('div', 'cut');
+      const bar = make('div');
+      const body = make('div', 'body text-card', make('div', 'row', label, count), name, make('div', 'bar', bar));
+      node.append(body);
+      return { render({ goal }, element, { mode, factor }) {
+        node.classList.toggle('hidden', !goal);
+        if (!goal) return;
+        scaleText(body, element, 100);
+        label.textContent = goal.done ? 'Goals' : `Goal ${goal.index + 1}/${goal.count}`;
+        name.textContent = goal.name;
+        const inTokens = mode === 'tokens';
+        const progress = Math.floor(goal.progress / (inTokens ? factor : 1));
+        const target = Math.ceil(goal.target / (inTokens ? factor : 1));
+        count.textContent = goal.done || mode === 'hidden' ? '' : `${progress} / ${target}${inTokens ? ' tokens' : ' pt'}`;
+        bar.style.width = `${Math.min(100, 100 * goal.progress / goal.target)}%`;
+      } };
+    },
+
+    tips(node) {
+      node.classList.add('hug');
+      const list = make('div', 'list');
+      const body = make('div', 'body text-card', make('div', 'label', 'Latest tips'), list);
+      node.append(body);
+      return { render(s, element, { mode }) {
+        const wanted = s.recentTips.slice(0, element.count);
+        node.classList.toggle('hidden', !wanted.length);
+        if (!wanted.length) return;
+        const tips = wanted.slice(0, listRoom(list, scaleText(body, element, 96, true), wanted.length));
+        const previous = new Map(Array.from(list.children, (row) => [row.dataset.tip, row]));
+        const occurrences = new Map();
+        for (const [index, tip] of tips.entries()) {
+          let key = String(tip.id);
+          if (tip.id == null) {
+            const fields = JSON.stringify([tip.at, tip.site, tip.user, tip.tokens, tip.item]);
+            const occurrence = occurrences.get(fields) ?? 0;
+            occurrences.set(fields, occurrence + 1);
+            key = `${fields}-${occurrence}`;
+          }
+          let row = previous.get(key);
+          if (!row) {
+            row = make('div', 'tip cut');
+            row.dataset.tip = key;
+          }
+          const amount = mode === 'points' ? `${Math.round(tip.points)} pt`
+            : mode === 'tokens' ? `${tip.tokens} tokens${tip.site === site ? '' : ` · ${tip.site}`}` : '';
+          const texts = [o.showNames === false ? 'someone' : tip.user, amount, tip.item ? ` → ${tip.item}` : ''];
+          if (row.dataset.text !== texts.join('|')) {
+            row.dataset.text = texts.join('|');
+            row.replaceChildren(texts[0], ...(amount ? [' ', make('b', '', amount)] : []), texts[2]);
+          }
+          if (list.children[index] !== row) list.insertBefore(row, list.children[index] ?? null);
+          previous.delete(key);
+        }
+        for (const row of previous.values()) row.remove();
+      } };
+    },
+
+    menu(node) {
+      node.classList.add('hug');
+      const label = make('div', 'label');
+      const list = make('div', 'list');
+      const body = make('div', 'body text-card', label, list);
+      node.append(body);
+      return { render(s, element, { mode, factor }) {
+        label.textContent = mode === 'hidden' ? 'Tip menu' : `Tip menu · ${mode}`;
+        const items = s.tipMenu.map((item) => [item, mode === 'tokens' ? tokenRange(item.min, item.max, factor) : item]).filter(([, range]) => range);
+        node.classList.toggle('hidden', !items.length);
+        const room = listRoom(list, scaleText(body, element, 96, true), items.length);
+        list.replaceChildren(...items.slice(0, room).map(([item, range]) => make('div', 'row', make('span', '', item.name),
+          ...(mode === 'hidden' ? [] : [make('span', '', `${range.min}${range.max > range.min ? `–${range.max}` : ''}`)]))));
+      } };
+    },
+
+    machine(node) {
+      const turn = make('div', 'turn');
+      const machine = createMachine({ rail: 'ossm-rail.webp', housing: 'ossm-housing.webp' });
+      turn.append(machine.element);
+      node.append(turn);
+      let element = null;
+      let picture;
+      const place = () => {
+        if (!element) return;
+        const [width, height] = machine.element.style.aspectRatio.split('/').map(Number);
+        const upright = ['up', 'down'].includes(element.direction);
+        const room = element.card ? 20 : 0;
+        const [long, across] = upright ? [element.h, element.w] : [element.w, element.h];
+        turn.style.width = `${Math.min(long - room, (across - room) * width / height)}px`;
+        turn.style.transform = `translate(-50%, -50%) ${{ right: '', left: 'scaleX(-1)', up: 'rotate(-90deg)', down: 'rotate(90deg)' }[element.direction]}`;
+      };
+      // Its proportions change when the picture of an attachment has loaded
+      const observer = new ResizeObserver(place);
+      observer.observe(machine.element);
+      return {
+        render(s, next) {
+          element = next;
+          const wanted = element.attachment ? attachment : null;
+          if (picture !== wanted) machine.setAttachment(picture = wanted);
+          place();
+          machine.setLook(motorLook(o), { right: '', left: 'scaleX(-1)', up: 'rotate(90deg)', down: 'rotate(-90deg)' }[element.direction]);
+        },
+        motion: (position) => machine.setPosition(position, 40),
+        remove: () => observer.disconnect(),
+      };
+    },
+
+    stroke(node) {
+      const knob = make('div', 'knob');
+      node.classList.add('stroke');
+      node.append(knob);
+      let flat = false;
+      let position = 0;
+      const place = () => {
+        const at = `calc(${100 * position}% - ${position * (flat ? knobSize + 6 : knobSize + 6)}px + 3px)`;
+        Object.assign(knob.style, flat ? { left: at, bottom: '3px', top: '3px', right: '', width: `${knobSize}px`, height: '' }
+          : { bottom: at, left: '3px', right: '3px', top: '', height: `${knobSize}px`, width: '' });
+      };
+      let knobSize = 16;
+      return {
+        render(s, { w, h }) {
+          flat = w > h;
+          knobSize = Math.max(6, Math.min(w, h) * .72);
+          node.classList.toggle('hidden', !moved && !draft);
+          place();
+        },
+        motion(next) { position = next; node.classList.remove('hidden'); place(); },
+      };
+    },
+
+    text(node) {
+      const write = createWords(node);
+      return { render(s, element) {
+        // Text that runs by is one line
+        write(element.scroll ? [[element.text.replaceAll('\n', '   '), 1]] : element.text.split('\n').map((line) => [line, 1]), element, element.scroll);
+      } };
+    },
+
+    clock(node) {
+      const write = createWords(node);
+      let element = null;
+      const tick = () => write(clockLines(new Date(), element).map((line, i) => [line, i ? .46 : 1, !i && element.show !== 'date']), element);
+      return { render(s, next) { element = next; tick(); }, tick };
+    },
+
+    timer(node) {
+      const write = createWords(node);
+      let element = null;
+      const tick = () => write([...(element.title ? [[element.title, .46]] : []), [timerText(new Date(), element), 1, true]], element);
+      return { render(s, next) { element = next; tick(); }, tick };
+    },
+
+    picture(node) {
+      const image = make('img');
+      image.alt = '';
+      const empty = make('div', '', 'Choose a picture');
+      node.classList.add('picture');
+      node.append(image, empty);
+      let shown = null;
+      return { render(s, { picture, fit, shape }) {
+        const source = pictures[picture] ?? null;
+        if (source !== shown) {
+          shown = source;
+          if (source) image.src = source;
+        }
+        image.classList.toggle('hidden', !source);
+        empty.classList.toggle('hidden', Boolean(source) || !draft);
+        node.classList.toggle('hidden', !source && !draft);
+        image.style.objectFit = shape === 'circle' ? 'cover' : fit;
+        node.style.borderRadius = { none: '0', round: '28px', circle: '50%' }[shape];
+      } };
+    },
+
+    next(node) {
+      node.classList.add('hug');
+      const list = make('div', 'list');
+      const body = make('div', 'body text-card', make('div', 'label', 'Up next'), list);
+      node.append(body);
+      return { render(s, element) {
+        const waiting = s.queue.length || !draft ? s.queue
+          : ['example_viewer', 'another_viewer', 'third_viewer'].map((user) => ({ name: 'Example action', user }));
+        const items = waiting.slice(0, element.count);
+        node.classList.toggle('hidden', !items.length);
+        if (!items.length) return;
+        const room = listRoom(list, scaleText(body, element, 96, true), items.length);
+        list.replaceChildren(...items.slice(0, room).map(({ name, user }) => make('div', 'row', make('span', '', name),
+          make('span', 'small', o.showNames === false || !user ? 'someone' : user))));
+      } };
+    },
+
+    toys(node) {
+      node.classList.add('toys');
+      const canvas = make('canvas');
+      const legend = make('div', 'legend');
+      const levels = make('div', 'levels');
+      node.append(canvas, legend, levels);
+      const pen = canvas.getContext('2d');
+      let element = null;
+      let shown = '';
+      // Per line the levels of the last seconds, newest last
+      const lines = new Map();
+      let sampled = 0;
+      const colorOf = (i) => element.colors[i % element.colors.length];
+
+      const sources = () => [
+        ...(element.ossm ? [{ id: 'ossm', name: 'OSSM', level: position, color: o.theme === 'light' ? '#1b1730' : '#ffffff' }] : []),
+        ...toys.map((toy, i) => ({ ...toy, name: shortName(toy.name), color: colorOf(i) })),
+      ];
+      /** "Lush · Vibrate 1" is just "Lush", unless that toy has more outputs. */
+      const shortName = (name) => {
+        const [device] = name.split(' · ');
+        return toys.filter((toy) => toy.name.split(' · ')[0] === device).length > 1 ? name : device;
+      };
+
+      /** The names only change when a toy comes or goes. */
+      function label(list) {
+        const key = JSON.stringify([element.look, element.names, list.map(({ id, name, color }) => [id, name, color])]);
+        if (key === shown) return;
+        shown = key;
+        const bars = element.look === 'bars';
+        canvas.classList.toggle('hidden', bars);
+        legend.classList.toggle('hidden', bars || !element.names);
+        levels.classList.toggle('hidden', !bars);
+        levels.classList.toggle('bare', !element.names);
+        const colored = (item, color) => { item.style.setProperty('--color', color); return item; };
+        legend.replaceChildren(...list.map(({ name, color }) => colored(make('span', '', make('i'), name), color)));
+        levels.replaceChildren(...list.map(({ name, color }) => colored(make('div', '', ...(element.names ? [make('span', 'cut', name)] : []), make('div', 'bar', make('div'))), color)));
+      }
+
+      function draw(list, now) {
+        const ratio = stage.getBoundingClientRect().width / WIDTH * devicePixelRatio;
+        const width = canvas.clientWidth;
+        const height = canvas.clientHeight;
+        if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+          canvas.width = Math.round(width * ratio);
+          canvas.height = Math.round(height * ratio);
+        }
+        pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+        pen.clearRect(0, 0, width, height);
+        pen.lineJoin = pen.lineCap = 'round';
+        const thick = Math.max(2, Math.min(5, height / 34));
+        const reach = height / 2 - thick * 2;
+        const step = Math.max(3, width / 300);
+        list.forEach(({ id, color }, i) => {
+          const past = lines.get(id);
+          const levelAt = (x) => {
+            const at = Math.max(0, past.length - 1 - (1 - x / width) * SAMPLES);
+            const before = Math.floor(at);
+            return past[before] + ((past[before + 1] ?? past[before]) - past[before]) * (at - before);
+          };
+          pen.beginPath();
+          for (let x = 0; x <= width; x += step) {
+            const level = levelAt(x);
+            let y;
+            if (element.look === 'line' || id === 'ossm') {
+              // Lines at the same level stay apart
+              y = height - thick * 2 - level * (height - thick * 4) - (id === 'ossm' ? 0 : (i % 6) * thick * .7);
+            } else {
+              const edge = Math.sin(Math.PI * Math.min(1, Math.max(0, x / width)));
+              const wave = Math.sin(x / (52 + i * 9) - now / (230 - Math.min(i, 5) * 14) + i * 1.9) * .75 + Math.sin(x / (23 + i * 4) - now / 310 + i) * .25;
+              // Toys at rest lie next to each other, so every color stays visible
+              const apart = (i - (list.length - 1) / 2) * thick * 1.6 * (1 - Math.sqrt(level));
+              y = height / 2 + apart + wave * reach * Math.sqrt(level) * Math.sqrt(edge);
+            }
+            if (x) pen.lineTo(x, Math.max(thick, y)); else pen.moveTo(x, Math.max(thick, y));
+          }
+          // A wide faint line under a thin one glows without a costly blur
+          pen.strokeStyle = color;
+          for (const [size, alpha] of id === 'ossm' ? [[.7, .65]] : [[o.theme === 'neon' ? 5 : 3.4, .16], [1.9, .22], [1, 1]]) {
+            pen.globalAlpha = alpha;
+            pen.lineWidth = thick * size;
+            pen.stroke();
+          }
+          pen.globalAlpha = 1;
+        });
+      }
+
+      const SAMPLES = 180; // six seconds across the width
+      return {
+        render(s, next) {
+          element = next;
+          const list = sources();
+          node.classList.toggle('hidden', !list.length);
+          label(list);
+        },
+        frame(now) {
+          const list = sources();
+          node.classList.toggle('hidden', !list.length);
+          if (!list.length) return;
+          label(list);
+          for (const { id, level } of list) if (!lines.has(id)) lines.set(id, new Array(SAMPLES + 2).fill(level));
+          if (now - sampled > 1000) sampled = now - 33;
+          for (; now - sampled >= 33; sampled += 33) {
+            for (const { id, level } of list) {
+              const past = lines.get(id);
+              // Toys switch in steps: a short slope looks better
+              past.push(past.at(-1) + (level - past.at(-1)) * (id === 'ossm' ? .5 : .25));
+              past.shift();
+            }
+          }
+          if (element.look === 'bars') {
+            list.forEach(({ id }, i) => { levels.children[i].querySelector('.bar > div').style.width = `${100 * lines.get(id).at(-1)}%`; });
+          } else draw(list, now);
+        },
+      };
+    },
+  };
+
+  // ---- The camera of the viewer page. The settings decide whether the OBS link shows it too -----
+
+  let viewer = {};
+  let webcamTimer;
+  function showWebcam(image) {
+    clearTimeout(webcamTimer);
+    const shown = Boolean(image && viewer.webcam && (preview ? viewer.webcamPreview : viewer.webcamObs));
+    $('webcam').classList.toggle('hidden', !shown);
+    $('webcam-note').classList.toggle('hidden', !shown || !preview || viewer.webcamObs);
+    if (!shown) return;
+    $('webcam').src = image;
+    webcamTimer = setTimeout(showWebcam, 4000);
+  }
+
+  // ---- Tip alerts: one after the other, each with its effect and sound --------------------------
+
+  const effects = createEffects($('effects'));
+  let amounts = { mode: 'points' };
+  function amountOf({ tokens, points, site: from }) {
+    const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    return amounts.mode === 'points' ? count(Math.round(points), 'point')
+      : amounts.mode === 'tokens' ? count(tokens, 'token') + (!from || from === site ? '' : ` · ${from}`) : '';
+  }
+  const waiting = [];
+  let celebrating = false;
+  let celebration;
+  function celebrate(...items) {
+    waiting.push(...items);
+    waiting.splice(20); // a flood of tips does not go on for minutes
+    if (!celebrating) nextAlert();
+  }
+  function nextAlert() {
+    const item = waiting.shift();
+    celebrating = Boolean(item);
+    if (!item) return;
+    const alerts = [...views.values()].filter(({ type, element }) => type === 'alert' && (element.goals || !item.goal));
+    const { element } = alerts[0] ?? {};
+    const own = item.goal ? item.goal.effect : item.effect;
+    const effect = own ?? (!element ? 'none' : item.goal ? element.goalEffect : item.points >= element.bigFrom && element.bigEffect !== 'none' ? element.bigEffect : element.effect);
+    if (!element && effect === 'none') { nextAlert(); return; }
+    const ms = Math.min(element ? element.stay * 1000 : 3000, waiting.length > 2 ? 2200 : Infinity);
+    for (const { view } of alerts) view.show(item, ms);
+    effects.play(effect);
+    // The preview is only heard when you try it
+    if (element && (!preview || item.tried)) playSound(item.goal ? element.goalSound : element.sound, element.volume);
+    celebration = setTimeout(nextAlert, ms + 450);
+  }
+
+  // ---- Live data ----------------------------------------------------------------------------
+
+  // The settings page sends what is being edited, so the preview follows it before saving
+  let draft = null;
+  let latest = null;
+  let liveAttachment = null;
+  let attachment = null;
+  let draftPictures = null;
+  let pictures = {}; // id -> image
+  let liveToys = [];
+  let toys = [];
+  let position = 0;
+  let livePosition = 0;
+  let moved = 0; // when the OSSM last changed its position
+  if (preview) addEventListener('message', ({ origin, source, data }) => {
+    if (origin !== location.origin || source !== parent || !data) return;
+    if (data.play) {
+      clearTimeout(celebration);
+      waiting.length = 0;
+      celebrating = false;
+      effects.stop();
+      celebrate({ ...data.play, tried: true });
+    }
+    if (data.pictures) pictures = draftPictures = data.pictures;
+    if (data.overlay) {
+      draft = data;
+      site = data.site;
+    }
+    if (latest) render(latest);
+  });
+
+  const views = new Map(); // id -> { type, node, view }
   function render(s) {
-    applyOverlay(s.overlay ?? {});
+    latest = s;
+    if (draft) s = previewSnapshot(s, draft);
+    const picture = draft ? draft.attachment : liveAttachment;
+    if (!sameAttachment(attachment, picture)) attachment = picture;
+    viewer = s.viewer ?? {};
+    if (!viewer.webcam || !(preview ? viewer.webcamPreview : viewer.webcamObs)) showWebcam(null);
+    o = { ...s.overlay };
     const factor = Object.hasOwn(s.overlayTokenValues ?? {}, site) ? s.overlayTokenValues[site] : null;
     const mode = o.amountMode === 'tokens' && !(factor > 0) ? 'hidden' : (o.amountMode ?? 'points');
-    const [text, color] = statusOf(s);
-    $('status-text').textContent = text;
-    $('dot').style.background = color;
+    amounts = { mode };
+    document.body.dataset.theme = o.theme ?? 'glass';
+    stage.style.fontFamily = fontFamily(o.font ?? 'standard');
+    document.documentElement.style.setProperty('--accent', o.accent ?? '');
+    document.documentElement.style.setProperty('--accent-2', o.accent2 ?? '');
 
-    $('current').classList.toggle('hidden', !s.current);
-    if (s.current) {
-      $('current-name').textContent = s.current.name;
-      $('current-time').textContent = `${s.current.remaining}s`;
-      const who = s.current.user && o.showNames !== false ? s.current.user : 'someone';
-      $('current-user').textContent = s.current.control
-        ? (s.current.connected ? formatMessage('{user} has control', { user: who }) : formatMessage('waiting for {user}…', { user: who }))
-        : (s.current.user && o.showNames !== false ? formatMessage('by {user}', { user: s.current.user }) : '');
-      $('current-bar').style.width = `${100 * (1 - s.current.remaining / Math.max(1, s.current.total))}%`;
+    let elements = elementsOf(o);
+    if (['side', 'scale', 'menu'].some((key) => options.has(key))) {
+      elements = classicElements({
+        ...o, side: options.get('side') ?? o.side, scale: Number(options.get('scale') ?? o.scale),
+        showMenu: options.has('menu') ? options.get('menu') === '1' : o.showMenu,
+      });
     }
-    $('queue').classList.toggle('hidden', !s.queue.length);
-    $('queue').textContent = s.queue.length ? formatMessage('Next: {name}', { name: s.queue[0].name }) + (s.queue.length > 1 ? ` (+${s.queue.length - 1})` : '') : '';
-
-    $('goal').classList.toggle('hidden', !s.goal);
-    if (s.goal) {
-      $('goal-label').textContent = s.goal.done ? 'Goals' : `Goal ${s.goal.index + 1}/${s.goal.count}`;
-      $('goal-name').textContent = s.goal.name;
-      const inTokens = mode === 'tokens';
-      const progress = Math.floor(s.goal.progress / (inTokens ? factor : 1));
-      const target = Math.ceil(s.goal.target / (inTokens ? factor : 1));
-      $('goal-count').textContent = s.goal.done || mode === 'hidden' ? '' : `${progress} / ${target}${inTokens ? ' tokens' : ' pt'}`;
-      $('goal-bar').style.width = `${Math.min(100, 100 * s.goal.progress / s.goal.target)}%`;
+    const gone = new Set(views.keys());
+    elements.forEach((element, i) => {
+      const { id, type, x, y, w, h } = element;
+      let item = views.get(id);
+      if (item?.type !== type) {
+        item?.view.remove?.();
+        item?.node.remove();
+        const node = make('div', 'element');
+        item = { type, node, view: ELEMENTS[type](node) };
+        views.set(id, item);
+        stage.append(node);
+        item.fresh = true;
+      }
+      gone.delete(id);
+      item.element = element;
+      const { node, view } = item;
+      Object.assign(node.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`, zIndex: i, opacity: element.opacity / 100,
+        fontFamily: fontFamily(element.font), color: element.color ?? '' });
+      node.style.setProperty('--muted', element.color ? `color-mix(in srgb, ${element.color} 75%, transparent)` : '');
+      node.classList.toggle('card', element.card);
+      node.dataset.low = y + h > HEIGHT * .55; // a short list hangs at the bottom there, else at the top
+      view.render(s, element, { mode, factor });
+      if (item.fresh && (moved || draft)) view.motion?.(position);
+      item.fresh = false;
+    });
+    for (const id of gone) {
+      views.get(id).view.remove?.();
+      views.get(id).node.remove();
+      views.delete(id);
     }
-
-    $('menu-label').textContent = mode === 'hidden' ? 'Tip menu' : `Tip menu · ${mode}`;
-    const menuItems = s.tipMenu.map((item) => {
-      const range = mode === 'tokens' ? tokenRange(item.min, item.max, factor) : item;
-      if (!range) return '';
-      const amount = mode === 'hidden' ? '' : `<span>${escapeHtml(range.min)}${range.max > range.min ? `–${escapeHtml(range.max)}` : ''}</span>`;
-      return `<div class="item"><span>${escapeHtml(item.name)}</span>${amount}</div>`;
-    }).join('');
-    $('menu').classList.toggle('hidden', !o.showMenu || !menuItems);
-    $('menu-items').innerHTML = menuItems;
-
-    const tips = o.showTips === false ? [] : s.recentTips.slice(0, 3);
-    $('tips-card').classList.toggle('hidden', !tips.length);
-    renderTips(tips, mode);
+    if (!running && (draft || [...views.values()].some(({ view }) => view.frame))) {
+      running = true;
+      requestAnimationFrame(frame);
+    }
   }
 
-  function showOffline() {
-    $('status-text').textContent = 'Tip Control offline';
-    $('dot').style.background = 'var(--bad)';
+  function move(next) {
+    position = Math.min(1, Math.max(0, next));
+    for (const { view } of views.values()) view.motion?.(position);
   }
-  $('status-text').textContent = 'Connecting…';
 
+  let running = false;
+  function frame(now) {
+    toys = liveToys;
+    if (draft) {
+      // Nothing moves yet while you set up: show how it will look
+      if (now - moved > 2000) move(.5 - .48 * Math.cos(now / 620));
+      if (!liveToys.some(({ level }) => level)) {
+        const names = liveToys.length ? liveToys : ['Toy 1', 'Toy 2', 'Toy 3'].map((name, i) => ({ id: `example${i}`, name }));
+        toys = names.map((toy, i) => ({ ...toy, level: .5 + .38 * Math.sin(now / (1300 + i * 520) + i * 2) }));
+      }
+    }
+    const animated = [...views.values()].filter(({ view }) => view.frame);
+    for (const { view } of animated) view.frame(now);
+    running = Boolean(draft) || animated.length > 0;
+    if (running) requestAnimationFrame(frame);
+  }
+
+  setInterval(() => { for (const { view } of views.values()) view.tick?.(); }, 200);
+
+  // In OBS the overlay also switches the scenes
+  const switchScene = preview ? () => {} : connectObs({ report: (state) => post('obs', state) });
+
+  const again = () => { if (latest) render(latest); };
   connect({
-    snapshot: render,
+    snapshot: (s) => { offline = ''; render(s); },
+    tip: (tip) => { if (latest) celebrate(tip, ...(tip.goals ?? []).map((goal) => ({ goal }))); },
+    'obs-scene': switchScene,
+    webcam: ({ image }) => showWebcam(image),
+    toys: (list) => { liveToys = toys = list; again(); },
+    attachment: (next) => { liveAttachment = next; again(); },
+    pictures: (next) => { if (!draftPictures) { pictures = next; again(); } },
     motion: (m) => {
-      $('stroke').classList.toggle('hidden', o.showStroke === false);
-      if (o.showStroke === false) return;
-      const h = $('stroke').clientHeight - 22;
-      $('knob').style.bottom = `${3 + h * Math.min(1, Math.max(0, m.position))}px`;
+      // A machine that stands still keeps reporting, and then the preview may show an example
+      const changed = Math.abs(m.position - livePosition) > .002;
+      if (changed || !moved) moved = performance.now();
+      livePosition = m.position;
+      if (!draft || changed) move(m.position);
     },
-    offline: showOffline,
+    offline: () => {
+      offline = 'Tip Control offline';
+      liveToys = toys = [];
+      again();
+    },
   });
 </script>
 </body>
